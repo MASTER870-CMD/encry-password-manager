@@ -21,6 +21,22 @@ Designed and built by **Shashank Gowda NB**.
 
 ---
 
+## Screenshots
+
+| Unlock Vault | Vault Dashboard |
+| :---: | :---: |
+| ![Unlock Vault](docs/screenshots/unlock.png) | ![Vault Dashboard](docs/screenshots/dashboard.png) |
+
+| Security Audit | Vault Security Status |
+| :---: | :---: |
+| ![Security Audit](docs/screenshots/security_audit.png) | ![Vault Security Status](docs/screenshots/security_status.png) |
+
+| Settings & Desktop Shortcut |
+| :---: |
+| <img src="docs/screenshots/settings.png" width="600" alt="Settings" /> |
+
+---
+
 ## Key Features
 
 - **Authenticated Vault Encryption (`AES-256-GCM`)**: Every `.encry` vault is encrypted with AES-256 in GCM mode, automatically rejecting any tampered or corrupted files.
