@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/vault_provider.dart';
+import '../services/alarm_service.dart';
 import '../services/vault_storage_service.dart';
 import '../widgets/encry_toast.dart';
 import '../widgets/error_screen.dart';
+import '../widgets/intruder_alert_dialog.dart';
 import 'dashboard_screen.dart';
 import 'dart:io';
 
@@ -115,8 +117,8 @@ class _InitScreenState extends ConsumerState<InitScreen> {
 
   Future<void> _promptPasswordForPath(String path) async {
     if (_lockedUntil != null && DateTime.now().isBefore(_lockedUntil!)) {
-      final remaining = _lockedUntil!.difference(DateTime.now()).inSeconds + 1;
-      _showError('Too many failed attempts. Please wait ${remaining}s before trying again.');
+      AlarmService.playIntruderAlarm();
+      IntruderAlertDialog.show(context, _lockedUntil!);
       return;
     }
 
@@ -158,8 +160,14 @@ class _InitScreenState extends ConsumerState<InitScreen> {
         if (_failedAttempts >= 3) {
           final cooldownSeconds = 10 * (1 << (_failedAttempts - 3).clamp(0, 4));
           _lockedUntil = DateTime.now().add(Duration(seconds: cooldownSeconds));
+          AlarmService.playIntruderAlarm();
+          if (mounted) {
+            setState(() => _isLoading = false);
+            IntruderAlertDialog.show(context, _lockedUntil!);
+          }
+        } else if (mounted) {
+          _showError(friendlyErrorMessage(e));
         }
-        if (mounted) _showError(friendlyErrorMessage(e));
       } finally {
         if (mounted) setState(() => _isLoading = false);
       }
