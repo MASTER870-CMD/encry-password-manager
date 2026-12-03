@@ -137,7 +137,9 @@ final filteredVaultItemsProvider = Provider<List<VaultItem>>((ref) {
     if (searchQuery.isEmpty) return true;
     return item.serviceName.toLowerCase().contains(searchQuery) ||
         item.domain.toLowerCase().contains(searchQuery) ||
-        item.username.toLowerCase().contains(searchQuery);
+        item.username.toLowerCase().contains(searchQuery) ||
+        item.phone.toLowerCase().contains(searchQuery) ||
+        item.notes.toLowerCase().contains(searchQuery);
   }).toList();
 
   switch (sortOrder) {

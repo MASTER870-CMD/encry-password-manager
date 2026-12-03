@@ -5,6 +5,7 @@ class VaultItem {
   final String serviceName;
   final String domain;
   final String username;
+  final String phone;
   final String password;
   final String notes;
   final bool isFavorite;
@@ -15,6 +16,7 @@ class VaultItem {
     required this.serviceName,
     required this.domain,
     required this.username,
+    this.phone = '',
     required this.password,
     this.notes = '',
     this.isFavorite = false,
@@ -27,6 +29,7 @@ class VaultItem {
       'serviceName': serviceName,
       'domain': domain,
       'username': username,
+      'phone': phone,
       'password': password,
       'notes': notes,
       'isFavorite': isFavorite,
@@ -40,6 +43,7 @@ class VaultItem {
       serviceName: json['serviceName'],
       domain: json['domain'],
       username: json['username'],
+      phone: json['phone'] ?? '',
       password: json['password'],
       notes: json['notes'] ?? '',
       isFavorite: json['isFavorite'] ?? false,
@@ -51,6 +55,7 @@ class VaultItem {
     String? serviceName,
     String? domain,
     String? username,
+    String? phone,
     String? password,
     String? notes,
     bool? isFavorite,
@@ -61,6 +66,7 @@ class VaultItem {
       serviceName: serviceName ?? this.serviceName,
       domain: domain ?? this.domain,
       username: username ?? this.username,
+      phone: phone ?? this.phone,
       password: password ?? this.password,
       notes: notes ?? this.notes,
       isFavorite: isFavorite ?? this.isFavorite,

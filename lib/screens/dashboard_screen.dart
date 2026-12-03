@@ -831,11 +831,23 @@ class _VaultItemCardState extends ConsumerState<_VaultItemCard> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              widget.item.username,
+                              [
+                                if (widget.item.username.isNotEmpty) widget.item.username,
+                                if (widget.item.phone.isNotEmpty) widget.item.phone,
+                              ].join(' • '),
                               style: const TextStyle(color: Colors.grey, fontSize: 13),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
+                            if (widget.item.notes.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                widget.item.notes,
+                                style: const TextStyle(color: Color(0xFF7A7A7A), fontSize: 11),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
                           ],
                         ),
                       ),
