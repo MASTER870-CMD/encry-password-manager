@@ -135,9 +135,9 @@ class _ToastOverlayState extends State<_ToastOverlay>
   IconData get _icon {
     switch (widget.type) {
       case EncryToastType.success:
-        return Icons.check_circle_rounded;
+        return Icons.check_circle_outline_rounded;
       case EncryToastType.info:
-        return Icons.auto_awesome_rounded;
+        return Icons.info_outline_rounded;
       case EncryToastType.error:
         return Icons.error_outline_rounded;
     }
@@ -159,21 +159,16 @@ class _ToastOverlayState extends State<_ToastOverlay>
             opacity: _fadeAnimation,
             child: Container(
               constraints: const BoxConstraints(minWidth: 260, maxWidth: 380),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: const Color(0xFF1A1A1A),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: accent.withOpacity(0.45), width: 1.2),
+                color: const Color(0xFF1C1C1C),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFF2E2E2E), width: 1),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.55),
-                    blurRadius: 20,
-                    offset: const Offset(0, 10),
-                  ),
-                  BoxShadow(
-                    color: accent.withOpacity(0.12),
+                    color: Colors.black.withValues(alpha: 0.45),
                     blurRadius: 16,
-                    spreadRadius: 1,
+                    offset: const Offset(0, 6),
                   ),
                 ],
               ),

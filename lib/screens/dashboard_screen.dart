@@ -842,50 +842,57 @@ class _VaultItemCardState extends ConsumerState<_VaultItemCard> {
                           ],
                         ),
                       ),
-                      IconButton(
-                        icon: Icon(
-                          widget.item.isFavorite ? Icons.star_rounded : Icons.star_outline_rounded,
-                          color: widget.item.isFavorite ? goldAccent : Colors.grey,
-                          size: 21,
+                      MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: IconButton(
+                          icon: Icon(
+                            widget.item.isFavorite ? Icons.star_rounded : Icons.star_outline_rounded,
+                            color: widget.item.isFavorite ? goldAccent : Colors.grey,
+                            size: 21,
+                          ),
+                          tooltip: widget.item.isFavorite ? 'Remove from favorites' : 'Add to favorites',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          onPressed: () async {
+                            try {
+                              final wasFav = widget.item.isFavorite;
+                              await ref.read(vaultProvider.notifier).toggleFavorite(widget.item.id);
+                              if (context.mounted) {
+                                EncryToast.info(
+                                  context,
+                                  wasFav ? 'Removed from Favorites' : 'Added to Favorites',
+                                  subtitle: widget.item.serviceName,
+                                );
+                              }
+                            } catch (e) {
+                              if (context.mounted) {
+                                EncryToast.error(context, 'Action failed', subtitle: friendlyErrorMessage(e));
+                              }
+                            }
+                          },
                         ),
-                        tooltip: widget.item.isFavorite ? 'Remove from favorites' : 'Add to favorites',
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        onPressed: () async {
-                          try {
-                            final wasFav = widget.item.isFavorite;
-                            await ref.read(vaultProvider.notifier).toggleFavorite(widget.item.id);
-                            if (context.mounted) {
-                              EncryToast.info(
-                                context,
-                                wasFav ? 'Removed from Favorites' : 'Added to Favorites',
-                                subtitle: widget.item.serviceName,
-                              );
-                            }
-                          } catch (e) {
-                            if (context.mounted) {
-                              EncryToast.error(context, 'Action failed', subtitle: friendlyErrorMessage(e));
-                            }
-                          }
-                        },
                       ),
                       const SizedBox(width: 8),
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline, color: Colors.grey, size: 20),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        onPressed: () async {
-                          try {
-                            await ref.read(vaultProvider.notifier).deleteItem(widget.item.id);
-                            if (context.mounted) {
-                              EncryToast.info(context, 'Item deleted', subtitle: widget.item.serviceName);
+                      MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: IconButton(
+                          icon: const Icon(Icons.delete_outline, color: Colors.grey, size: 20),
+                          tooltip: 'Delete item',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          onPressed: () async {
+                            try {
+                              await ref.read(vaultProvider.notifier).deleteItem(widget.item.id);
+                              if (context.mounted) {
+                                EncryToast.info(context, 'Item deleted', subtitle: widget.item.serviceName);
+                              }
+                            } catch (e) {
+                              if (context.mounted) {
+                                EncryToast.error(context, 'Delete failed', subtitle: friendlyErrorMessage(e));
+                              }
                             }
-                          } catch (e) {
-                            if (context.mounted) {
-                              EncryToast.error(context, 'Delete failed', subtitle: friendlyErrorMessage(e));
-                            }
-                          }
-                        },
+                          },
+                        ),
                       ),
                     ],
                   ),
@@ -913,18 +920,38 @@ class _VaultItemCardState extends ConsumerState<_VaultItemCard> {
                           ),
                         ),
                         const SizedBox(width: 4),
-                        GestureDetector(
-                          onTap: () => setState(() => _isPasswordVisible = !_isPasswordVisible),
-                          child: Icon(
-                            _isPasswordVisible ? Icons.visibility_off : Icons.visibility,
-                            color: Colors.grey,
-                            size: 18,
+                        MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: Tooltip(
+                            message: _isPasswordVisible ? 'Hide password' : 'Show password',
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(6),
+                              onTap: () => setState(() => _isPasswordVisible = !_isPasswordVisible),
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: Icon(
+                                  _isPasswordVisible ? Icons.visibility_off : Icons.visibility,
+                                  color: Colors.grey,
+                                  size: 18,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        GestureDetector(
-                          onTap: () => _copyToClipboard(context, widget.item.password, 'Password'),
-                          child: const Icon(Icons.copy, color: Colors.grey, size: 18),
+                        const SizedBox(width: 6),
+                        MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: Tooltip(
+                            message: 'Copy password',
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(6),
+                              onTap: () => _copyToClipboard(context, widget.item.password, 'Password'),
+                              child: const Padding(
+                                padding: EdgeInsets.all(4),
+                                child: Icon(Icons.copy, color: Colors.grey, size: 18),
+                              ),
+                            ),
+                          ),
                         ),
                       ],
                     ),
