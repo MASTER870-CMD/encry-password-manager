@@ -1,0 +1,127 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+typedef SaveCredentialCallback = Future<void> Function({
+  required String serviceName,
+  required String domain,
+  required String username,
+  required String phone,
+  required String password,
+  required String notes,
+});
+
+/// Authenticated loopback HTTP bridge (127.0.0.1:47892) for the ENCRY v2
+/// Chrome / Edge / Brave browser extension.
+class BrowserBridgeService {
+  static const int port = 47892;
+
+  HttpServer? _server;
+  String? _sessionToken;
+
+  String get sessionToken => _sessionToken ??= _generateToken();
+
+  String _generateToken() {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    final rng = Random.secure();
+    return List<String>.generate(24, (_) => chars[rng.nextInt(chars.length)]).join();
+  }
+
+  bool _constantTimeEquals(String a, String b) {
+    if (a.length != b.length) return false;
+    var diff = 0;
+    for (int i = 0; i < a.length; i++) {
+      diff |= a.codeUnitAt(i) ^ b.codeUnitAt(i);
+    }
+    return diff == 0;
+  }
+
+  Future<void> start({required SaveCredentialCallback onSaveCredential}) async {
+    if (_server != null) return;
+    _sessionToken ??= _generateToken();
+
+    try {
+      _server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
+      _server!.listen((HttpRequest request) async {
+        _addCorsHeaders(request.response);
+
+        if (request.method == 'OPTIONS') {
+          request.response.statusCode = HttpStatus.noContent;
+          await request.response.close();
+          return;
+        }
+
+        final token = request.headers.value('x-encry-token') ?? '';
+        if (!_constantTimeEquals(token, _sessionToken!)) {
+          request.response.statusCode = HttpStatus.unauthorized;
+          request.response.write(jsonEncode({'ok': false, 'error': 'Invalid pairing token'}));
+          await request.response.close();
+          return;
+        }
+
+        if (request.method == 'GET' && request.uri.path == '/status') {
+          request.response.statusCode = HttpStatus.ok;
+          request.response.write(jsonEncode({'ok': true, 'unlocked': true}));
+          await request.response.close();
+          return;
+        }
+
+        if (request.method == 'POST' && request.uri.path == '/save-credential') {
+          try {
+            final body = await utf8.decoder.bind(request).join();
+            final data = jsonDecode(body) as Map<String, dynamic>;
+            final password = (data['password'] as String?) ?? '';
+            final username = (data['username'] as String?)?.trim() ?? '';
+            final phone = (data['phone'] as String?)?.trim() ?? '';
+            final domain = (data['domain'] as String?)?.trim() ?? '';
+            final serviceName = (data['serviceName'] as String?)?.trim() ?? domain;
+            final notes = (data['notes'] as String?)?.trim() ?? 'Saved via ENCRY Browser Extension';
+
+            if (password.isEmpty || (username.isEmpty && phone.isEmpty)) {
+              request.response.statusCode = HttpStatus.badRequest;
+              request.response.write(jsonEncode({'ok': false, 'error': 'Missing credentials'}));
+              await request.response.close();
+              return;
+            }
+
+            await onSaveCredential(
+              serviceName: serviceName.isEmpty ? 'Website Login' : serviceName,
+              domain: domain,
+              username: username,
+              phone: phone,
+              password: password,
+              notes: notes,
+            );
+
+            request.response.statusCode = HttpStatus.ok;
+            request.response.write(jsonEncode({'ok': true}));
+            await request.response.close();
+          } catch (_) {
+            request.response.statusCode = HttpStatus.badRequest;
+            request.response.write(jsonEncode({'ok': false, 'error': 'Invalid request'}));
+            await request.response.close();
+          }
+          return;
+        }
+
+        request.response.statusCode = HttpStatus.notFound;
+        await request.response.close();
+      });
+    } catch (_) {
+      // Port may already be in use if another instance is open.
+    }
+  }
+
+  void _addCorsHeaders(HttpResponse response) {
+    response.headers.set('Access-Control-Allow-Origin', '*');
+    response.headers.set('Access-Control-Allow-Headers', 'Content-Type, X-Encry-Token');
+    response.headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    response.headers.contentType = ContentType.json;
+  }
+
+  Future<void> stop() async {
+    await _server?.close(force: true);
+    _server = null;
+    _sessionToken = null;
+  }
+}
