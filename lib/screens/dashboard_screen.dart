@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/vault_provider.dart';
 import '../models/vault_item.dart';
+import '../services/browser_bridge_service.dart';
 import '../services/clipboard_service.dart';
 import '../services/favicon_service.dart';
 import 'init_screen.dart';
@@ -28,17 +29,55 @@ class DashboardScreen extends ConsumerStatefulWidget {
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   int _selectedSidebarIndex = 0;
   Timer? _inactivityTimer;
+  final BrowserBridgeService _browserBridge = BrowserBridgeService();
   static const _autoLockDuration = Duration(minutes: 5);
 
   @override
   void initState() {
     super.initState();
     _resetInactivityTimer();
+    _startBrowserBridge();
+  }
+
+  Future<void> _startBrowserBridge() async {
+    await _browserBridge.start(
+      onSaveCredential: ({
+        required serviceName,
+        required domain,
+        required username,
+        required phone,
+        required password,
+        required notes,
+      }) async {
+        String? iconBase64;
+        if (domain.isNotEmpty) {
+          iconBase64 = await FaviconService.fetchIconBase64(domain);
+        }
+        final item = VaultItem(
+          serviceName: serviceName,
+          domain: domain,
+          username: username,
+          phone: phone,
+          password: password,
+          notes: notes,
+          iconBase64: iconBase64,
+        );
+        await ref.read(vaultProvider.notifier).addOrUpdateItem(item);
+        if (mounted) {
+          EncryToast.show(
+            context,
+            title: 'Saved from Browser',
+            subtitle: serviceName,
+          );
+        }
+      },
+    );
   }
 
   @override
   void dispose() {
     _inactivityTimer?.cancel();
+    _browserBridge.stop();
     super.dispose();
   }
 
@@ -65,6 +104,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   void _lockVault({bool autoLocked = false}) {
     _inactivityTimer?.cancel();
+    _browserBridge.stop();
     ClipboardService.cancelPendingClear();
     ref.read(vaultSearchQueryProvider.notifier).state = '';
     ref.read(vaultFavoritesOnlyProvider.notifier).state = false;
@@ -576,6 +616,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 onTap: () => _createDesktopShortcut(context),
               ),
             ],
+            const SizedBox(height: 16),
+            AntigravityActionButton(
+              text: 'Copy Browser Extension Token',
+              isPrimary: false,
+              onTap: () {
+                ClipboardService.copySecret(_browserBridge.sessionToken);
+                EncryToast.show(
+                  context,
+                  title: 'Pairing token copied',
+                  subtitle: 'Paste into the ENCRY Browser Extension popup',
+                );
+              },
+            ),
           ],
         ),
       );

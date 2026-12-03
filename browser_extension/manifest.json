@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "ENCRY Password Manager",
+  "version": "2.0.0",
+  "description": "Detects genuine sign-ups and logins in your browser and saves them directly to your ENCRY encrypted vault.",
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1:47892/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "ENCRY Password Manager"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
