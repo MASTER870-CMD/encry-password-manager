@@ -264,6 +264,102 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
+  Future<void> _showChangeMasterPasswordDialog(BuildContext context) async {
+    final currentCtrl = TextEditingController();
+    final newCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF181818),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: Color(0xFF2A2A2A)),
+        ),
+        title: const Text('Change Master Password', style: TextStyle(color: Colors.white)),
+        content: SizedBox(
+          width: 380,
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: currentCtrl,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'Current Master Password'),
+                  validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: newCtrl,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'New Master Password'),
+                  validator: (v) {
+                    if (v == null || v.isEmpty) return 'Required';
+                    if (v.length < 8) return 'Use at least 8 characters';
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: confirmCtrl,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'Confirm New Master Password'),
+                  validator: (v) => v != newCtrl.text ? 'Passwords do not match' : null,
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(context, true);
+              }
+            },
+            child: const Text('Update Password'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        await ref.read(vaultProvider.notifier).changeMasterPassword(
+              currentCtrl.text,
+              newCtrl.text,
+            );
+        if (context.mounted) {
+          EncryToast.show(
+            context,
+            title: 'Master password updated',
+            subtitle: 'Vault re-encrypted with a new PBKDF2 salt & AES-256-GCM key',
+          );
+        }
+      } catch (e) {
+        if (context.mounted) {
+          EncryToast.error(
+            context,
+            'Could not update password',
+            subtitle: friendlyErrorMessage(e),
+          );
+        }
+      }
+    }
+
+    currentCtrl.dispose();
+    newCtrl.dispose();
+    confirmCtrl.dispose();
+  }
+
   void _showProfileStatusDialog(BuildContext context) {
     final vaultState = ref.read(vaultProvider);
     final vault = vaultState.vault;
@@ -460,11 +556,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             AntigravityActionButton(
               text: 'Change Master Password',
               isPrimary: true,
-              onTap: () => EncryToast.info(
-                context,
-                'Coming soon',
-                subtitle: 'Master password rotation will be available in the next update.',
-              ),
+              onTap: () => _showChangeMasterPasswordDialog(context),
             ),
             const SizedBox(height: 16),
             AntigravityActionButton(

@@ -109,6 +109,22 @@ class VaultNotifier extends StateNotifier<VaultState> {
     await _persistVault(state.vault!.copyWith(items: currentItems));
   }
 
+  /// Verifies the current master password against the vault on disk, then
+  /// re-encrypts with a fresh random salt + PBKDF2 key for [newPassword].
+  Future<void> changeMasterPassword(String currentPassword, String newPassword) async {
+    if (state.vault == null || state.filePath == null) {
+      throw Exception('No active vault.');
+    }
+    // Verify old password by decrypting the stored vault file.
+    await VaultStorageService.openVaultWithPassword(state.filePath!, currentPassword);
+
+    final newSalt = CryptoService.generateSalt(16);
+    final newKey = await CryptoService.deriveKeyPbkdf2(newPassword, newSalt);
+    await VaultStorageService.saveVaultV2(state.vault!, state.filePath!, newKey, newSalt);
+
+    state = state.copyWith(masterKey: newKey, salt: newSalt);
+  }
+
   void lockVault() {
     state = VaultState();
   }

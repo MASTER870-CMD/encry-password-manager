@@ -1,0 +1,39 @@
+name: Build macOS DMG
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Install dependencies & run tests
+        run: |
+          flutter pub get
+          flutter test
+
+      - name: Build macOS Release app
+        run: flutter build macos --release
+
+      - name: Package .dmg installer
+        run: |
+          mkdir -p dmg_staging
+          cp -R "build/macos/Build/Products/Release/ENCRY Password Manager.app" dmg_staging/
+          ln -s /Applications dmg_staging/Applications
+          hdiutil create -volname "ENCRY Password Manager" -srcfolder dmg_staging -ov -format UDZO "ENCRY_Password_Manager_macOS.dmg"
+
+      - name: Upload macOS DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ENCRY_Password_Manager_macOS
+          path: ENCRY_Password_Manager_macOS.dmg
