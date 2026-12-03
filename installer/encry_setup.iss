@@ -9,6 +9,9 @@ AppId={{8F9C3A2B-7E4D-4F1A-9C6E-2D5B8A1F3E7C}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
+AppPublisherURL=https://github.com/MASTER870-CMD/encry-password-manager
+AppSupportURL=https://github.com/MASTER870-CMD/encry-password-manager/issues
+AppUpdatesURL=https://github.com/MASTER870-CMD/encry-password-manager/releases
 AppCopyright=Copyright (C) 2026 {#MyAppPublisher}
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription={#MyAppName} Installer
@@ -21,6 +24,7 @@ AllowNoIcons=yes
 OutputDir=..\build\installer
 OutputBaseFilename=ENCRY_Password_Manager_Setup
 SetupIconFile=..\windows\runner\resources\app_icon.ico
+UninstallDisplayName={#MyAppName} (by {#MyAppPublisher})
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/max
 SolidCompression=yes
@@ -31,6 +35,11 @@ PrivilegesRequiredOverridesAllowed=dialog
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Messages]
+UninstallAppFullTitle=Uninstall {#MyAppName} — {#MyAppPublisher}
+ConfirmUninstall=Are you sure you want to completely remove {#MyAppName} (by {#MyAppPublisher}) and all of its program components?%n%nYour encrypted .encry vault files in Documents\ENCRY Vaults will NOT be deleted.
+UninstalledAll={#MyAppName} (by {#MyAppPublisher}) was successfully removed from your computer. Your encrypted .encry vault files remain safe.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
