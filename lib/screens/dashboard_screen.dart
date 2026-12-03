@@ -1,0 +1,937 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/vault_provider.dart';
+import '../models/vault_item.dart';
+import '../services/clipboard_service.dart';
+import '../services/favicon_service.dart';
+import 'init_screen.dart';
+import '../widgets/new_item_modal.dart';
+import '../widgets/antigravity_sidebar_item.dart';
+import '../widgets/password_generator_dialog.dart';
+import '../widgets/antigravity_action_button.dart';
+import '../widgets/responsive_layout_wrapper.dart';
+import '../widgets/encry_toast.dart';
+import '../widgets/error_screen.dart';
+
+class DashboardScreen extends ConsumerStatefulWidget {
+  const DashboardScreen({super.key});
+
+  @override
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+  int _selectedSidebarIndex = 0;
+  Timer? _inactivityTimer;
+  static const _autoLockDuration = Duration(minutes: 5);
+
+  @override
+  void initState() {
+    super.initState();
+    _resetInactivityTimer();
+  }
+
+  @override
+  void dispose() {
+    _inactivityTimer?.cancel();
+    super.dispose();
+  }
+
+  void _resetInactivityTimer() {
+    _inactivityTimer?.cancel();
+    _inactivityTimer = Timer(_autoLockDuration, () {
+      if (mounted) {
+        _lockVault(autoLocked: true);
+      }
+    });
+  }
+
+  void _selectSidebar(int index) {
+    setState(() => _selectedSidebarIndex = index);
+    ref.read(vaultFavoritesOnlyProvider.notifier).state = (index == 1);
+  }
+
+  void _showNewItemModal(BuildContext context, WidgetRef ref) {
+    showDialog(
+      context: context,
+      builder: (context) => const NewItemModal(),
+    );
+  }
+
+  void _lockVault({bool autoLocked = false}) {
+    _inactivityTimer?.cancel();
+    ClipboardService.cancelPendingClear();
+    ref.read(vaultSearchQueryProvider.notifier).state = '';
+    ref.read(vaultFavoritesOnlyProvider.notifier).state = false;
+    ref.read(vaultProvider.notifier).lockVault();
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const InitScreen()),
+    );
+    if (autoLocked) {
+      EncryToast.info(
+        context,
+        'Vault auto-locked',
+        subtitle: 'Locked after 5 minutes of inactivity',
+      );
+    }
+  }
+
+  // DESKTOP / TV: Expanded Sidebar
+  Widget _buildSidebar(BuildContext context, String vaultName) {
+    return Container(
+      width: 250,
+      color: const Color(0xFF121212),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.asset('assets/images/app_logo.png', width: 38, height: 38, fit: BoxFit.cover),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'ENCRY\n$vaultName',
+                    style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 15),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(color: Color(0xFF2A2A2A)),
+          AntigravitySidebarItem(
+            icon: Icons.list,
+            title: 'All Vaults',
+            isSelected: _selectedSidebarIndex == 0,
+            onTap: () => _selectSidebar(0),
+          ),
+          AntigravitySidebarItem(
+            icon: Icons.star_border,
+            title: 'Favorites',
+            isSelected: _selectedSidebarIndex == 1,
+            onTap: () => _selectSidebar(1),
+          ),
+          AntigravitySidebarItem(
+            icon: Icons.security,
+            title: 'Security Audit',
+            isSelected: _selectedSidebarIndex == 2,
+            onTap: () => _selectSidebar(2),
+          ),
+          AntigravitySidebarItem(
+            icon: Icons.settings,
+            title: 'Settings',
+            isSelected: _selectedSidebarIndex == 3,
+            onTap: () => _selectSidebar(3),
+          ),
+          const Spacer(),
+          const Divider(color: Color(0xFF2A2A2A)),
+          AntigravitySidebarItem(
+            icon: Icons.vpn_key,
+            title: 'Generate Password',
+            onTap: () => PasswordGeneratorDialog.show(context),
+          ),
+          AntigravitySidebarItem(
+            icon: Icons.person,
+            title: 'Profile Status',
+            subtitle: 'AES-256-GCM • Secured',
+            onTap: () => _showProfileStatusDialog(context),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: OutlinedButton(
+              onPressed: _lockVault,
+              child: const Text('Lock Vault'),
+            ),
+          )
+        ],
+      ),
+    );
+  }
+
+  // TABLET: Navigation Rail (Icons Only)
+  Widget _buildNavigationRail(BuildContext context) {
+    final goldAccent = const Color(0xFFD4AF37);
+    return Container(
+      width: 80,
+      color: const Color(0xFF121212),
+      child: Column(
+        children: [
+          const SizedBox(height: 24),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Image.asset('assets/images/app_logo.png', width: 36, height: 36, fit: BoxFit.cover),
+          ),
+          const SizedBox(height: 24),
+          const Divider(color: Color(0xFF2A2A2A)),
+          const SizedBox(height: 16),
+          _buildRailItem(Icons.list, 0, goldAccent),
+          _buildRailItem(Icons.star_border, 1, goldAccent),
+          _buildRailItem(Icons.security, 2, goldAccent),
+          _buildRailItem(Icons.settings, 3, goldAccent),
+          const Spacer(),
+          const Divider(color: Color(0xFF2A2A2A)),
+          _buildRailActionItem(Icons.vpn_key, () => PasswordGeneratorDialog.show(context)),
+          _buildRailActionItem(Icons.logout, _lockVault),
+          const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRailItem(IconData icon, int index, Color goldAccent) {
+    final isSelected = _selectedSidebarIndex == index;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12.0),
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          _selectSidebar(index);
+        },
+        child: Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: isSelected ? goldAccent.withOpacity(0.15) : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isSelected ? goldAccent : Colors.transparent,
+              width: 1.5,
+            ),
+          ),
+          child: Icon(icon, color: isSelected ? goldAccent : Colors.grey, size: 24),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRailActionItem(IconData icon, VoidCallback onTap) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12.0),
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFF2A2A2A), width: 1.5),
+          ),
+          child: Icon(icon, color: Colors.grey, size: 24),
+        ),
+      ),
+    );
+  }
+
+  // MOBILE: Glassmorphism Bottom Navigation Bar
+  Widget _buildBottomNavigationBar(BuildContext context) {
+    final goldAccent = const Color(0xFFD4AF37);
+    return ClipRRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: BottomNavigationBar(
+          currentIndex: _selectedSidebarIndex,
+          onTap: (index) {
+            HapticFeedback.selectionClick();
+            _selectSidebar(index);
+          },
+          backgroundColor: const Color(0xFF121212).withOpacity(0.8),
+          selectedItemColor: goldAccent,
+          unselectedItemColor: Colors.grey,
+          type: BottomNavigationBarType.fixed,
+          showSelectedLabels: false,
+          showUnselectedLabels: false,
+          elevation: 0,
+          items: const [
+            BottomNavigationBarItem(icon: Icon(Icons.list), label: 'Vaults'),
+            BottomNavigationBarItem(icon: Icon(Icons.star_border), label: 'Favorites'),
+            BottomNavigationBarItem(icon: Icon(Icons.security), label: 'Audit'),
+            BottomNavigationBarItem(icon: Icon(Icons.settings), label: 'Settings'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showProfileStatusDialog(BuildContext context) {
+    final vaultState = ref.read(vaultProvider);
+    final vault = vaultState.vault;
+    if (vault == null) return;
+
+    final favCount = vault.items.where((i) => i.isFavorite).length;
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF181818),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: Color(0xFF2A2A2A)),
+        ),
+        title: Row(
+          children: const [
+            Icon(Icons.verified_user_rounded, color: Color(0xFF2ECC71), size: 22),
+            SizedBox(width: 10),
+            Text('Vault Security Status', style: TextStyle(color: Colors.white, fontSize: 18)),
+          ],
+        ),
+        content: SizedBox(
+          width: 380,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _statusRow('Vault Name', vault.name),
+              _statusRow('Developer', 'Shashank Gowda NB'),
+              _statusRow('Encryption', 'AES-256-GCM (Authenticated)'),
+              _statusRow('Key Derivation', 'PBKDF2-HMAC-SHA256 (310k)'),
+              _statusRow('Clipboard Auto-Clear', '25 seconds'),
+              _statusRow('Inactivity Auto-Lock', '5 minutes'),
+              _statusRow('Stored Items', '${vault.items.length} ($favCount favorites)'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _selectSidebar(2);
+            },
+            child: const Text('Run Audit', style: TextStyle(color: Color(0xFFD4AF37))),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(color: Color(0xFFA0A0A0), fontSize: 13)),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _createDesktopShortcut(BuildContext context) async {
+    try {
+      final exePath = Platform.resolvedExecutable;
+      final workingDir = File(exePath).parent.path;
+      final userProfile = Platform.environment['USERPROFILE'] ?? '';
+      if (userProfile.isEmpty) {
+        if (context.mounted) {
+          EncryToast.error(context, 'Shortcut failed', subtitle: 'Could not locate your Desktop folder.');
+        }
+        return;
+      }
+      final shortcutPath = '$userProfile\\Desktop\\ENCRY Password Manager.lnk';
+      final script = '''
+\$s = (New-Object -ComObject WScript.Shell).CreateShortcut("$shortcutPath")
+\$s.TargetPath = "$exePath"
+\$s.WorkingDirectory = "$workingDir"
+\$s.IconLocation = "$exePath,0"
+\$s.Description = "ENCRY Password Manager"
+\$s.Save()
+''';
+      final result = await Process.run('powershell', ['-NoProfile', '-Command', script]);
+      if (context.mounted) {
+        if (result.exitCode == 0) {
+          EncryToast.show(
+            context,
+            title: 'Desktop shortcut created',
+            subtitle: 'ENCRY Password Manager.lnk added to Desktop',
+          );
+        } else {
+          EncryToast.error(context, 'Shortcut failed', subtitle: 'Could not create Desktop shortcut.');
+        }
+      }
+    } catch (e) {
+      if (context.mounted) {
+        EncryToast.error(context, 'Shortcut failed', subtitle: friendlyErrorMessage(e));
+      }
+    }
+  }
+
+  Widget _buildSecurityAuditView(List<VaultItem> allItems) {
+    final weakItems = allItems.where((i) => i.password.length < 12).toList();
+    final passwordCounts = <String, int>{};
+    for (final item in allItems) {
+      passwordCounts[item.password] = (passwordCounts[item.password] ?? 0) + 1;
+    }
+    final reusedItems = allItems.where((i) => (passwordCounts[i.password] ?? 0) > 1).toList();
+    final isAllGood = weakItems.isEmpty && reusedItems.isEmpty;
+
+    return Center(
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 520),
+        margin: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(32),
+        decoration: BoxDecoration(
+          color: const Color(0xFF181818),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFF2A2A2A)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isAllGood ? Icons.verified_user_rounded : Icons.gpp_maybe_rounded,
+              size: 56,
+              color: isAllGood ? const Color(0xFF2ECC71) : const Color(0xFFD4AF37),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Security Audit',
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              allItems.isEmpty
+                  ? 'Add items to your vault to run a security audit.'
+                  : isAllGood
+                      ? 'No vulnerabilities found across ${allItems.length} item(s). Your vault looks strong!'
+                      : 'Found ${weakItems.length} weak password(s) and ${reusedItems.length} reused password(s).',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFFA0A0A0), fontSize: 14, height: 1.5),
+            ),
+            if (!isAllGood) ...[
+              const SizedBox(height: 20),
+              if (weakItems.isNotEmpty)
+                Text(
+                  'Weak (< 12 chars): ${weakItems.map((e) => e.serviceName).join(', ')}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Color(0xFFE67E22), fontSize: 13),
+                ),
+              if (reusedItems.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Reused: ${reusedItems.map((e) => e.serviceName).join(', ')}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Color(0xFFE74C3C), fontSize: 13),
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMainContent(BuildContext context, LayoutHints hints) {
+    final vaultState = ref.watch(vaultProvider);
+
+    if (_selectedSidebarIndex == 2) {
+      return _buildSecurityAuditView(vaultState.vault?.items ?? []);
+    }
+    
+    if (_selectedSidebarIndex == 3) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.settings, size: 64, color: Colors.grey),
+            const SizedBox(height: 24),
+            const Text('Settings', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
+            const SizedBox(height: 32),
+            AntigravityActionButton(
+              text: 'Change Master Password',
+              isPrimary: true,
+              onTap: () => EncryToast.info(
+                context,
+                'Coming soon',
+                subtitle: 'Master password rotation will be available in the next update.',
+              ),
+            ),
+            const SizedBox(height: 16),
+            AntigravityActionButton(
+              text: 'Export Vault (Encrypted)',
+              isPrimary: false,
+              onTap: () => EncryToast.info(
+                context,
+                'Vault already encrypted on disk',
+                subtitle: vaultState.filePath ?? 'Local .encry file',
+              ),
+            ),
+            if (Platform.isWindows) ...[
+              const SizedBox(height: 16),
+              AntigravityActionButton(
+                text: 'Create Desktop Shortcut',
+                isPrimary: false,
+                onTap: () => _createDesktopShortcut(context),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    // Default Vault view
+    final items = ref.watch(filteredVaultItemsProvider);
+    final sortOrder = ref.watch(vaultSortOrderProvider);
+    final isFavoritesTab = _selectedSidebarIndex == 1;
+
+    if (vaultState.vault == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    final sortLabel = switch (sortOrder) {
+      VaultSortOrder.aToZ => 'A–Z',
+      VaultSortOrder.zToA => 'Z–A',
+      VaultSortOrder.recent => 'Recent',
+    };
+
+    return Column(
+      children: [
+        // Top Bar
+        Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  onChanged: (val) {
+                    ref.read(vaultSearchQueryProvider.notifier).state = val;
+                  },
+                  decoration: InputDecoration(
+                    hintText: isFavoritesTab ? 'Search favorites...' : 'Search vaults...',
+                    prefixIcon: const Icon(Icons.search, color: Colors.grey),
+                    fillColor: const Color(0xFF1E1E1E),
+                    filled: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              PopupMenuButton<VaultSortOrder>(
+                tooltip: 'Sort items',
+                color: const Color(0xFF1E1E1E),
+                onSelected: (order) {
+                  ref.read(vaultSortOrderProvider.notifier).state = order;
+                },
+                itemBuilder: (context) => const [
+                  PopupMenuItem(value: VaultSortOrder.aToZ, child: Text('Sort: A to Z')),
+                  PopupMenuItem(value: VaultSortOrder.zToA, child: Text('Sort: Z to A')),
+                  PopupMenuItem(value: VaultSortOrder.recent, child: Text('Sort: Recent')),
+                ],
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1E1E1E),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFF2A2A2A)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.sort_by_alpha, color: Color(0xFFD4AF37), size: 18),
+                      if (!hints.isMobile) ...[
+                        const SizedBox(width: 8),
+                        Text(sortLabel, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              ElevatedButton.icon(
+                onPressed: () => _showNewItemModal(context, ref),
+                icon: const Icon(Icons.add),
+                label: hints.isMobile ? const Text('New') : const Text('New Item'),
+                style: ElevatedButton.styleFrom(
+                  padding: hints.isMobile ? const EdgeInsets.all(12) : const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                ),
+              ),
+            ],
+          ),
+        ),
+        // Content Grid
+        Expanded(
+          child: items.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isFavoritesTab ? Icons.star_outline_rounded : Icons.lock_open_rounded,
+                        size: 48,
+                        color: const Color(0xFF555555),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        isFavoritesTab
+                            ? 'No favorite items yet.\nTap the star on any item to add it here.'
+                            : 'No items found.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.grey),
+                      ),
+                    ],
+                  ),
+                )
+              : GridView.builder(
+                  padding: const EdgeInsets.all(24).copyWith(top: 0),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: hints.crossAxisCount,
+                    mainAxisExtent: 170, // Fixed height avoids RenderFlex overflows
+                    crossAxisSpacing: 16,
+                    mainAxisSpacing: 16,
+                  ),
+                  itemCount: items.length,
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    return _VaultItemCard(item: item);
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final vaultState = ref.watch(vaultProvider);
+    
+    if (vaultState.vault == null) {
+      return const InitScreen();
+    }
+
+    return Listener(
+      onPointerDown: (_) => _resetInactivityTimer(),
+      onPointerMove: (_) => _resetInactivityTimer(),
+      child: ResponsiveLayoutWrapper(
+        sidebarBuilder: (context) => _buildSidebar(context, vaultState.vault!.name),
+        navigationRailBuilder: _buildNavigationRail,
+        bottomNavigationBarBuilder: _buildBottomNavigationBar,
+        contentBuilder: _buildMainContent,
+      ),
+    );
+  }
+}
+
+class _VaultItemCard extends ConsumerStatefulWidget {
+  final VaultItem item;
+  const _VaultItemCard({required this.item});
+
+  @override
+  ConsumerState<_VaultItemCard> createState() => _VaultItemCardState();
+}
+
+class _VaultItemCardState extends ConsumerState<_VaultItemCard> {
+  bool _isPasswordVisible = false;
+  bool _isHovering = false;
+  bool _isFocused = false;
+  bool _attemptedIconFetch = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _maybeCacheIcon();
+  }
+
+  @override
+  void didUpdateWidget(covariant _VaultItemCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item.domain != widget.item.domain) {
+      _attemptedIconFetch = false;
+      _maybeCacheIcon();
+    }
+  }
+
+  Future<void> _maybeCacheIcon() async {
+    if (_attemptedIconFetch) return;
+    if (widget.item.iconBase64 != null && widget.item.iconBase64!.isNotEmpty) return;
+    final domain = widget.item.domain.trim();
+    if (domain.isEmpty) return;
+
+    _attemptedIconFetch = true;
+    final fetched = await FaviconService.fetchIconBase64(domain);
+    if (fetched != null && mounted) {
+      await ref.read(vaultProvider.notifier).addOrUpdateItem(
+            widget.item.copyWith(iconBase64: fetched),
+          );
+    }
+  }
+
+  void _copyToClipboard(BuildContext context, String text, String label) {
+    ClipboardService.copySecret(text);
+    EncryToast.show(
+      context,
+      title: '$label copied',
+      subtitle: 'Auto-clears from clipboard in 25s',
+    );
+  }
+
+  void _editItem() {
+    showDialog(
+      context: context,
+      builder: (context) => NewItemModal(existingItem: widget.item),
+    );
+  }
+
+  Widget _buildLogo() {
+    final iconData = widget.item.iconBase64;
+    if (iconData != null && iconData.isNotEmpty) {
+      try {
+        final bytes = base64Decode(iconData);
+        return Image.memory(
+          bytes,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => _buildMonogramLogo(),
+        );
+      } catch (_) {
+        // Corrupted cached icon falls back cleanly to local monogram.
+      }
+    }
+    return _buildMonogramLogo();
+  }
+
+  Widget _buildMonogramLogo() {
+    final name = widget.item.serviceName.trim();
+    final firstLetter = name.isNotEmpty ? name[0].toUpperCase() : '?';
+    const palette = [
+      Color(0xFFD4AF37),
+      Color(0xFF3498DB),
+      Color(0xFF2ECC71),
+      Color(0xFF9B59B6),
+      Color(0xFFE67E22),
+      Color(0xFF1ABC9C),
+    ];
+    final color = palette[name.hashCode.abs() % palette.length];
+    return Container(
+      color: color.withValues(alpha: 0.16),
+      child: Center(
+        child: Text(
+          firstLetter,
+          style: TextStyle(
+            color: color,
+            fontWeight: FontWeight.bold,
+            fontSize: 20,
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final active = _isHovering || _isFocused;
+    final goldAccent = const Color(0xFFD4AF37);
+    
+    return FocusableActionDetector(
+      onShowFocusHighlight: (hasFocus) => setState(() => _isFocused = hasFocus),
+      onShowHoverHighlight: (hasHover) => setState(() => _isHovering = hasHover),
+      actions: {
+        ActivateIntent: CallbackAction<Intent>(
+          onInvoke: (intent) {
+            _editItem();
+            return null;
+          },
+        ),
+      },
+      mouseCursor: SystemMouseCursors.click,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        transform: Matrix4.identity()..scale(active ? 1.02 : 1.0),
+        decoration: BoxDecoration(
+          color: active ? const Color(0xFF242424) : const Color(0xFF1E1E1E),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: _isFocused ? goldAccent : (active ? const Color(0xFF3A3A3A) : const Color(0xFF2A2A2A)),
+            width: _isFocused ? 2.5 : 1.0,
+          ),
+          boxShadow: active
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.5),
+                    blurRadius: 15,
+                    offset: const Offset(0, 8),
+                  )
+                ]
+              : [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.2),
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
+                  )
+                ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: _editItem,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.1),
+                              blurRadius: 4,
+                              offset: const Offset(0, 2),
+                            )
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: _buildLogo(),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.item.serviceName,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                                color: Colors.white,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              widget.item.username,
+                              style: const TextStyle(color: Colors.grey, fontSize: 13),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: Icon(
+                          widget.item.isFavorite ? Icons.star_rounded : Icons.star_outline_rounded,
+                          color: widget.item.isFavorite ? goldAccent : Colors.grey,
+                          size: 21,
+                        ),
+                        tooltip: widget.item.isFavorite ? 'Remove from favorites' : 'Add to favorites',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: () async {
+                          try {
+                            final wasFav = widget.item.isFavorite;
+                            await ref.read(vaultProvider.notifier).toggleFavorite(widget.item.id);
+                            if (context.mounted) {
+                              EncryToast.info(
+                                context,
+                                wasFav ? 'Removed from Favorites' : 'Added to Favorites',
+                                subtitle: widget.item.serviceName,
+                              );
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              EncryToast.error(context, 'Action failed', subtitle: friendlyErrorMessage(e));
+                            }
+                          }
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline, color: Colors.grey, size: 20),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: () async {
+                          try {
+                            await ref.read(vaultProvider.notifier).deleteItem(widget.item.id);
+                            if (context.mounted) {
+                              EncryToast.info(context, 'Item deleted', subtitle: widget.item.serviceName);
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              EncryToast.error(context, 'Delete failed', subtitle: friendlyErrorMessage(e));
+                            }
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF121212),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFF2A2A2A)),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _isPasswordVisible ? widget.item.password : '••••••••••••',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: _isPasswordVisible ? 14 : 18,
+                              letterSpacing: _isPasswordVisible ? 1 : 4,
+                              fontFamily: 'monospace',
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        GestureDetector(
+                          onTap: () => setState(() => _isPasswordVisible = !_isPasswordVisible),
+                          child: Icon(
+                            _isPasswordVisible ? Icons.visibility_off : Icons.visibility,
+                            color: Colors.grey,
+                            size: 18,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        GestureDetector(
+                          onTap: () => _copyToClipboard(context, widget.item.password, 'Password'),
+                          child: const Icon(Icons.copy, color: Colors.grey, size: 18),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

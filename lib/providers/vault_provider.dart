@@ -1,0 +1,156 @@
+import 'dart:typed_data';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:encrypt/encrypt.dart' as encrypt;
+import '../models/vault.dart';
+import '../models/vault_item.dart';
+import '../services/crypto_service.dart';
+import '../services/vault_storage_service.dart';
+
+class VaultState {
+  final Vault? vault;
+  final String? filePath;
+  final encrypt.Key? masterKey;
+  final Uint8List? salt;
+
+  VaultState({this.vault, this.filePath, this.masterKey, this.salt});
+
+  VaultState copyWith({
+    Vault? vault,
+    String? filePath,
+    encrypt.Key? masterKey,
+    Uint8List? salt,
+  }) {
+    return VaultState(
+      vault: vault ?? this.vault,
+      filePath: filePath ?? this.filePath,
+      masterKey: masterKey ?? this.masterKey,
+      salt: salt ?? this.salt,
+    );
+  }
+}
+
+class VaultNotifier extends StateNotifier<VaultState> {
+  VaultNotifier() : super(VaultState());
+
+  Future<void> loadVaultWithPassword(String path, String masterPassword) async {
+    final opened = await VaultStorageService.openVaultWithPassword(path, masterPassword);
+    state = VaultState(
+      vault: opened.vault,
+      filePath: path,
+      masterKey: opened.key,
+      salt: opened.salt,
+    );
+  }
+
+  Future<void> createVaultWithPassword(String path, String name, String masterPassword) async {
+    final salt = CryptoService.generateSalt(16);
+    final key = await CryptoService.deriveKeyPbkdf2(masterPassword, salt);
+    final vault = Vault(name: name, items: []);
+    await VaultStorageService.saveVaultV2(vault, path, key, salt);
+    state = VaultState(
+      vault: vault,
+      filePath: path,
+      masterKey: key,
+      salt: salt,
+    );
+  }
+
+  Future<void> _persistVault(Vault updatedVault) async {
+    if (state.filePath == null || state.masterKey == null) return;
+    if (state.salt != null) {
+      await VaultStorageService.saveVaultV2(
+        updatedVault,
+        state.filePath!,
+        state.masterKey!,
+        state.salt!,
+      );
+    } else {
+      await VaultStorageService.saveVault(
+        updatedVault,
+        state.filePath!,
+        state.masterKey!,
+      );
+    }
+    state = state.copyWith(vault: updatedVault);
+  }
+
+  Future<void> addOrUpdateItem(VaultItem item) async {
+    if (state.vault == null || state.filePath == null || state.masterKey == null) return;
+
+    final currentItems = List<VaultItem>.from(state.vault!.items);
+    final index = currentItems.indexWhere((i) => i.id == item.id);
+
+    if (index >= 0) {
+      currentItems[index] = item;
+    } else {
+      currentItems.add(item);
+    }
+
+    await _persistVault(state.vault!.copyWith(items: currentItems));
+  }
+
+  Future<void> toggleFavorite(String id) async {
+    if (state.vault == null || state.filePath == null || state.masterKey == null) return;
+
+    final currentItems = state.vault!.items.map((item) {
+      if (item.id == id) {
+        return item.copyWith(isFavorite: !item.isFavorite);
+      }
+      return item;
+    }).toList();
+
+    await _persistVault(state.vault!.copyWith(items: currentItems));
+  }
+
+  Future<void> deleteItem(String id) async {
+    if (state.vault == null || state.filePath == null || state.masterKey == null) return;
+
+    final currentItems = List<VaultItem>.from(state.vault!.items)..removeWhere((i) => i.id == id);
+    await _persistVault(state.vault!.copyWith(items: currentItems));
+  }
+
+  void lockVault() {
+    state = VaultState();
+  }
+}
+
+final vaultProvider = StateNotifierProvider<VaultNotifier, VaultState>((ref) {
+  return VaultNotifier();
+});
+
+enum VaultSortOrder { aToZ, zToA, recent }
+
+final vaultSearchQueryProvider = StateProvider<String>((ref) => '');
+final vaultFavoritesOnlyProvider = StateProvider<bool>((ref) => false);
+final vaultSortOrderProvider = StateProvider<VaultSortOrder>((ref) => VaultSortOrder.aToZ);
+
+final filteredVaultItemsProvider = Provider<List<VaultItem>>((ref) {
+  final vaultState = ref.watch(vaultProvider);
+  final searchQuery = ref.watch(vaultSearchQueryProvider).toLowerCase();
+  final favoritesOnly = ref.watch(vaultFavoritesOnlyProvider);
+  final sortOrder = ref.watch(vaultSortOrderProvider);
+
+  if (vaultState.vault == null) return [];
+
+  var items = vaultState.vault!.items.where((item) {
+    if (favoritesOnly && !item.isFavorite) return false;
+    if (searchQuery.isEmpty) return true;
+    return item.serviceName.toLowerCase().contains(searchQuery) ||
+        item.domain.toLowerCase().contains(searchQuery) ||
+        item.username.toLowerCase().contains(searchQuery);
+  }).toList();
+
+  switch (sortOrder) {
+    case VaultSortOrder.aToZ:
+      items.sort((a, b) => a.serviceName.toLowerCase().compareTo(b.serviceName.toLowerCase()));
+      break;
+    case VaultSortOrder.zToA:
+      items.sort((a, b) => b.serviceName.toLowerCase().compareTo(a.serviceName.toLowerCase()));
+      break;
+    case VaultSortOrder.recent:
+      items = items.reversed.toList();
+      break;
+  }
+
+  return items;
+});
