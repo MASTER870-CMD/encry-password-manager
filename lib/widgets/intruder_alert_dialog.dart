@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../services/alarm_service.dart';
 
 class IntruderAlertDialog extends StatefulWidget {
   final DateTime lockedUntil;
@@ -55,6 +56,7 @@ class _IntruderAlertDialogState extends State<IntruderAlertDialog>
   void dispose() {
     _countdownTimer.cancel();
     _pulseController.dispose();
+    AlarmService.stopAlarm();
     super.dispose();
   }
 

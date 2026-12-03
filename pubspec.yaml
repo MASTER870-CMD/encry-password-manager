@@ -66,6 +66,7 @@ flutter:
 
   assets:
     - assets/images/app_logo.png
+    - assets/audio/intruder_alarm.mp3
 
   # To add assets to your application, add an assets section, like this:
   # assets:
