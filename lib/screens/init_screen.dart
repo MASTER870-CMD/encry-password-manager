@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/vault_provider.dart';
 import '../services/vault_storage_service.dart';
 import '../widgets/encry_toast.dart';
+import '../widgets/encry_watermark.dart';
 import '../widgets/error_screen.dart';
 import 'dashboard_screen.dart';
 import 'dart:io';
@@ -273,7 +274,8 @@ class _InitScreenState extends ConsumerState<InitScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: LayoutBuilder(
+      body: EncryWatermark(
+        child: LayoutBuilder(
         builder: (context, constraints) {
           final isSmallScreen = constraints.maxWidth < 700;
 
@@ -334,11 +336,6 @@ class _InitScreenState extends ConsumerState<InitScreen> {
                           'ENTERPRISE VAULT SYSTEM',
                           style: TextStyle(color: Colors.grey, letterSpacing: 2),
                         ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'By Shashank Gowda NB',
-                          style: TextStyle(color: Color(0xFFD4AF37), fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w600),
-                        ),
                       ],
                     ),
                   ),
@@ -359,6 +356,7 @@ class _InitScreenState extends ConsumerState<InitScreen> {
             ],
           );
         },
+      ),
       ),
     );
   }

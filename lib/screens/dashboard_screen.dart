@@ -16,6 +16,7 @@ import '../widgets/password_generator_dialog.dart';
 import '../widgets/antigravity_action_button.dart';
 import '../widgets/responsive_layout_wrapper.dart';
 import '../widgets/encry_toast.dart';
+import '../widgets/encry_watermark.dart';
 import '../widgets/error_screen.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
@@ -625,11 +626,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     return Listener(
       onPointerDown: (_) => _resetInactivityTimer(),
       onPointerMove: (_) => _resetInactivityTimer(),
-      child: ResponsiveLayoutWrapper(
-        sidebarBuilder: (context) => _buildSidebar(context, vaultState.vault!.name),
-        navigationRailBuilder: _buildNavigationRail,
-        bottomNavigationBarBuilder: _buildBottomNavigationBar,
-        contentBuilder: _buildMainContent,
+      child: EncryWatermark(
+        child: ResponsiveLayoutWrapper(
+          sidebarBuilder: (context) => _buildSidebar(context, vaultState.vault!.name),
+          navigationRailBuilder: _buildNavigationRail,
+          bottomNavigationBarBuilder: _buildBottomNavigationBar,
+          contentBuilder: _buildMainContent,
+        ),
       ),
     );
   }
