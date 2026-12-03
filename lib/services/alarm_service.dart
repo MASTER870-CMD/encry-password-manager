@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 /// Plays a loud system alert sequence when repeated unauthorized unlock
-/// attempts trigger a security lockout.
+/// attempts trigger a security lockout on Windows or macOS.
 class AlarmService {
   static Future<void> playIntruderAlarm() async {
     try {
@@ -17,7 +17,11 @@ class AlarmService {
           '[System.Media.SystemSounds]::Hand.Play(); [console]::beep(1400,220); [console]::beep(1800,220); [console]::beep(1400,220); [console]::beep(1800,260)'
         ]);
       } else if (Platform.isMacOS) {
-        Process.run('afplay', ['/System/Library/Sounds/Sosumi.aiff']);
+        // Loud multi-tone macOS alert burst using built-in system sounds.
+        Process.run('sh', [
+          '-c',
+          'afplay /System/Library/Sounds/Sosumi.aiff && afplay /System/Library/Sounds/Basso.aiff && afplay /System/Library/Sounds/Sosumi.aiff && afplay /System/Library/Sounds/Basso.aiff'
+        ]);
       }
     } catch (_) {
       // Ignore if audio device is unavailable.
