@@ -7,7 +7,7 @@
     <img src="https://img.shields.io/badge/Encryption-AES--256--GCM-2ECC71?style=for-the-badge" alt="AES-256-GCM" />
     <img src="https://img.shields.io/badge/KDF-PBKDF2--HMAC--SHA256%20(310k)-D4AF37?style=for-the-badge" alt="PBKDF2" />
     <img src="https://img.shields.io/badge/Built%20With-Flutter%20%26%20Dart-02569B?style=for-the-badge&logo=flutter" alt="Flutter" />
-    <img src="https://img.shields.io/badge/License-MIT-white?style=for-the-badge" alt="MIT License" />
+    <img src="https://img.shields.io/badge/License-Personal%20Free%20%7C%20Commercial%20Paid-white?style=for-the-badge" alt="License" />
   </p>
 </div>
 
@@ -146,5 +146,9 @@ lib/
 
 ## Author & License
 
-Created by **Shashank Gowda NB**.  
-Licensed under the [MIT License](LICENSE). Copyright and attribution notices must be preserved in all copies or substantial portions of the Software.
+Created by **Shashank Gowda NB**.
+
+- **Personal / Non-Commercial Use**: **100% Free** for individuals.
+- **Company / Commercial / Enterprise Use**: **Paid Commercial License Required** — any company, organization, or commercial product using or redistributing this software must obtain a paid license from **Shashank Gowda NB** via [GitHub](https://github.com/MASTER870-CMD/encry-password-manager).
+
+See [LICENSE](LICENSE) for full terms. Copyright and attribution notices must be preserved in all copies.

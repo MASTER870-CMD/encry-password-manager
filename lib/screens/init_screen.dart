@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/vault_provider.dart';
 import '../services/vault_storage_service.dart';
 import '../widgets/encry_toast.dart';
-import '../widgets/encry_watermark.dart';
 import '../widgets/error_screen.dart';
 import 'dashboard_screen.dart';
 import 'dart:io';
@@ -274,8 +273,7 @@ class _InitScreenState extends ConsumerState<InitScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: EncryWatermark(
-        child: LayoutBuilder(
+      body: LayoutBuilder(
         builder: (context, constraints) {
           final isSmallScreen = constraints.maxWidth < 700;
 
@@ -356,7 +354,6 @@ class _InitScreenState extends ConsumerState<InitScreen> {
             ],
           );
         },
-      ),
       ),
     );
   }
