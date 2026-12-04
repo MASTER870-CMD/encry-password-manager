@@ -63,14 +63,23 @@ if ('$escapedPath' -ne '' -and (Test-Path '$escapedPath')) {
   \$p = New-Object System.Windows.Media.MediaPlayer
   \$p.Volume = 1.0
   \$p.Open([Uri]'$escapedPath')
+  \$p.Add_MediaEnded({ \$p.Position = [TimeSpan]::Zero; \$p.Play() })
   \$p.Play()
-  Start-Sleep -Seconds 7
+  \$deadline = (Get-Date).AddSeconds(120)
+  while ((Get-Date) -lt \$deadline) {
+    try { [AudioForce]::MaxVolume() } catch {}
+    Start-Sleep -Milliseconds 250
+  }
   \$p.Stop()
   \$p.Close()
   Remove-Item -LiteralPath '$escapedPath' -Force -ErrorAction SilentlyContinue
 } else {
-  [System.Media.SystemSounds]::Hand.Play()
-  [console]::beep(1400,250); [console]::beep(1800,250); [console]::beep(1400,250); [console]::beep(1800,300)
+  \$deadline = (Get-Date).AddSeconds(120)
+  while ((Get-Date) -lt \$deadline) {
+    try { [AudioForce]::MaxVolume() } catch {}
+    [System.Media.SystemSounds]::Hand.Play()
+    [console]::beep(1400,250); [console]::beep(1800,250)
+  }
 }
 ''';
         _activeProcess = await Process.start('powershell', [
@@ -81,21 +90,15 @@ if ('$escapedPath' -ne '' -and (Test-Path '$escapedPath')) {
           psScript,
         ]);
       } else if (Platform.isMacOS) {
-        await Process.run('osascript', [
-          '-e',
-          'set volume output muted false',
-          '-e',
-          'set volume output volume 100',
-        ]);
         if (alarmPath != null) {
           _activeProcess = await Process.start('sh', [
             '-c',
-            'afplay "$alarmPath"; rm -f "$alarmPath"',
+            'trap "rm -f \'$alarmPath\'; exit 0" TERM INT; while true; do osascript -e "set volume output muted false" -e "set volume output volume 100" >/dev/null 2>&1; afplay "$alarmPath" & pid=\$!; while kill -0 \$pid 2>/dev/null; do osascript -e "set volume output muted false" -e "set volume output volume 100" >/dev/null 2>&1; sleep 0.3; done; done',
           ]);
         } else {
           _activeProcess = await Process.start('sh', [
             '-c',
-            'afplay /System/Library/Sounds/Sosumi.aiff && afplay /System/Library/Sounds/Basso.aiff',
+            'while true; do osascript -e "set volume output muted false" -e "set volume output volume 100" >/dev/null 2>&1; afplay /System/Library/Sounds/Sosumi.aiff; done',
           ]);
         }
       }

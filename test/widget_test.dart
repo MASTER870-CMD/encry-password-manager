@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -203,8 +204,12 @@ void main() {
 
     const token = 'AbCdEfGh12345678IjKlMnOp';
     final protectedToken = WindowsDpapi.protectString(token);
-    expect(protectedToken.startsWith('dpapi:'), true);
-    expect(protectedToken.contains(token), false);
+    if (Platform.isWindows) {
+      expect(protectedToken.startsWith('dpapi:'), true);
+      expect(protectedToken.contains(token), false);
+    } else {
+      expect(protectedToken, token);
+    }
     expect(WindowsDpapi.unprotectString(protectedToken), token);
   });
 }

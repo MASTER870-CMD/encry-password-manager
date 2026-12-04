@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ENCRY Password Manager — Offline Encrypted Vault for Windows &amp; macOS</title>
-  <meta name="description" content="ENCRY Password Manager by Shashank Gowda NB. Offline-first AES-256-GCM password manager for Windows and macOS with PBKDF2-HMAC-SHA256, offline icon caching, and intruder lockout." />
+  <meta name="description" content="ENCRY Password Manager by Shashank Gowda NB. Offline-first AES-256-GCM &amp; Argon2id password manager for Windows and macOS with native memory locking, browser extension, and intruder lockout." />
   <link rel="canonical" href="https://master870-cmd.github.io/encry-password-manager/" />
   <link rel="icon" type="image/png" href="assets/images/app_logo.png" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
@@ -78,8 +78,8 @@
           <h1>A password manager that stays on your device.</h1>
           <p class="lead">
             ENCRY stores your logins in a single <code>.encry</code> file protected by
-            <strong>AES-256-GCM</strong> and <strong>PBKDF2-HMAC-SHA256</strong> (310,000 rounds).
-            No cloud accounts, no subscriptions, and full offline reliability.
+            <strong>AES-256-GCM</strong> and <strong>Argon2id (64 MiB)</strong>.
+            Zero cloud accounts, native Windows memory protection, and seamless offline browser autofill.
           </p>
 
           <div class="cta-row">
@@ -96,9 +96,9 @@
 
           <div class="trust-strip">
             <div><strong>AES-256-GCM</strong><span>Authenticated cipher</span></div>
-            <div><strong>310,000 rounds</strong><span>PBKDF2 + 16B salt</span></div>
-            <div><strong>25s auto-clear</strong><span>Clipboard protection</span></div>
-            <div><strong>Free personal</strong><span>No cloud tracking</span></div>
+            <div><strong>Argon2id (64 MiB)</strong><span>Memory-hard KDF</span></div>
+            <div><strong>VirtualLock + DPAPI</strong><span>Anti-swap RAM guard</span></div>
+            <div><strong>Pair Once</strong><span>Non-extractable extension</span></div>
           </div>
         </div>
 
@@ -152,8 +152,8 @@
             <div class="feature-box">
               <div class="f-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
               <div>
-                <h3>PBKDF2-HMAC-SHA256 (310k)</h3>
-                <p>Derives your 256-bit key in a background isolate with a unique 16-byte random salt per vault.</p>
+                <h3>Argon2id (64 MiB) + VirtualLock</h3>
+                <p>Memory-hard key derivation in an isolate, pinned in physical RAM with Windows <code>VirtualLock</code> and wiped with <code>RtlZeroMemory</code>.</p>
               </div>
             </div>
             <div class="feature-box">
@@ -166,8 +166,8 @@
             <div class="feature-box">
               <div class="f-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
               <div>
-                <h3>Intruder Lockout &amp; Siren Alarm</h3>
-                <p>3+ wrong master passwords lock access, auto-unmute audio to 100%, and sound the built-in siren.</p>
+                <h3>Continuous Anti-Mute Siren</h3>
+                <p>3+ wrong master passwords trigger lockout and continuously force-unmute audio at 100% until the timer ends.</p>
               </div>
             </div>
             <div class="feature-box">
@@ -191,19 +191,21 @@
         <div class="hub-panel" id="tab-architecture">
           <div class="arch-bar">
             <div class="arch-step"><span>1</span><strong>Master Password</strong><small>Never stored on disk</small></div>
-            <div class="arch-step"><span>2</span><strong>Isolate KDF</strong><small>PBKDF2-HMAC-SHA256 (310k)</small></div>
-            <div class="arch-step"><span>3</span><strong>AES-256-GCM</strong><small>96-bit IV + Auth Tag</small></div>
+            <div class="arch-step"><span>2</span><strong>Argon2id Isolate</strong><small>64 MiB · 3 iter · 4 lanes</small></div>
+            <div class="arch-step"><span>3</span><strong>AES-256-GCM</strong><small>VirtualLock + Auth Tag</small></div>
             <div class="arch-step"><span>4</span><strong>Atomic Save</strong><small>.tmp write + flush + rename</small></div>
           </div>
 
           <div class="two-col">
             <div class="info-card">
-              <h3>Encrypted <code>.encry</code> v2 File Format</h3>
-              <p>Vaults are saved in <code>Documents\ENCRY Vaults</code> (separate from <code>Program Files</code>) so app updates or uninstalls never delete your data. Legacy v1 vaults auto-upgrade on unlock.</p>
+              <h3>Encrypted <code>.encry</code> v3 File Format</h3>
+              <p>Vaults are saved in <code>Documents\ENCRY Vaults</code> (separate from <code>Program Files</code>) so app updates or uninstalls never delete your data. Legacy v1/v2 vaults auto-upgrade to v3 on unlock.</p>
               <pre><code>{
-  "v": 2,
-  "kdf": "pbkdf2-hmac-sha256",
-  "iterations": 310000,
+  "v": 3,
+  "kdf": "argon2id",
+  "memoryKiB": 65536,
+  "iterations": 3,
+  "lanes": 4,
   "salt": "&lt;base64 16-byte random salt&gt;",
   "iv": "&lt;base64 12-byte random IV&gt;",
   "ct": "&lt;base64 AES-256-GCM ciphertext + 16B tag&gt;"
@@ -213,9 +215,9 @@
               <h3>Codebase Architecture</h3>
               <ul class="clean-list">
                 <li><strong>UI &amp; State</strong> — Flutter Desktop + Riverpod (<code>InitScreen</code>, <code>DashboardScreen</code>, <code>EncryErrorScreen</code>).</li>
-                <li><strong>Crypto</strong> — <code>CryptoService</code> (PBKDF2 Isolate + AES-256-GCM) &amp; <code>PasswordGeneratorService</code>.</li>
-                <li><strong>Storage &amp; Hygiene</strong> — <code>VaultStorageService</code> (atomic I/O), <code>ClipboardService</code> (25s clear), <code>FaviconService</code>.</li>
-                <li><strong>Native Runners</strong> — Win32 maximized runner + Core Audio unmute, macOS sandbox entitlements, Inno Setup 6 &amp; GitHub Actions DMG.</li>
+                <li><strong>Crypto &amp; RAM</strong> — <code>CryptoService</code> (Argon2id + AES-256-GCM) &amp; <code>SecureMemoryBuffer</code> (<code>VirtualLock</code> / <code>RtlZeroMemory</code>).</li>
+                <li><strong>Browser Bridge</strong> — Windows DPAPI token + non-extractable WebCrypto pairing &amp; multi-browser detector.</li>
+                <li><strong>Native Runners</strong> — Win32 Core Audio anti-mute loop, macOS DMG, Inno Setup 6 &amp; encrypted embedded assets.</li>
               </ul>
             </div>
           </div>

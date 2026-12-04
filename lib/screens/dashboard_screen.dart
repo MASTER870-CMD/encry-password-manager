@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/vault_provider.dart';
 import '../models/vault_item.dart';
 import '../services/browser_bridge_service.dart';
+import '../services/browser_installer_service.dart';
 import '../services/clipboard_service.dart';
 import '../services/favicon_service.dart';
 import '../services/secure_assets.dart';
@@ -719,6 +720,341 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
+  Widget _buildSettingsView(BuildContext context, VaultState vaultState) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(32),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.settings_rounded, color: Color(0xFFD4AF37), size: 28),
+                  SizedBox(width: 12),
+                  Text(
+                    'Settings',
+                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.white),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Manage vault encryption, browser auto-fill extensions, and desktop integration.',
+                style: TextStyle(fontSize: 13.5, color: Colors.grey[400]),
+              ),
+              const SizedBox(height: 28),
+
+              _settingsSectionLabel('VAULT SECURITY'),
+              const SizedBox(height: 10),
+              _settingsCard(
+                children: [
+                  _settingsRow(
+                    icon: Icons.key_rounded,
+                    iconColor: const Color(0xFFD4AF37),
+                    title: 'Change Master Password',
+                    subtitle: 'Re-encrypt your vault with a fresh Argon2id (64 MiB) key & random salt',
+                    actionLabel: 'Update',
+                    isPrimary: true,
+                    onTap: () => _showChangeMasterPasswordDialog(context),
+                  ),
+                  const Divider(color: Color(0xFF242424), height: 24),
+                  _settingsRow(
+                    icon: Icons.lock_outline_rounded,
+                    iconColor: const Color(0xFF2ECC71),
+                    title: 'Encrypted Vault Location',
+                    subtitle: vaultState.filePath ?? 'Local .encry vault file',
+                    actionLabel: 'Verify Path',
+                    onTap: () => EncryToast.info(
+                      context,
+                      'Vault is encrypted on disk (Argon2id + AES-256-GCM)',
+                      subtitle: vaultState.filePath ?? 'Local .encry file',
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 24),
+              _settingsSectionLabel('BROWSER EXTENSION & AUTO-FILL'),
+              const SizedBox(height: 10),
+              _settingsCard(
+                children: [
+                  _settingsRow(
+                    icon: Icons.extension_rounded,
+                    iconColor: const Color(0xFF5DADE2),
+                    title: 'Add Extension to Browsers',
+                    subtitle: 'Auto-detect Chrome, Edge, Brave, Opera, Vivaldi & Firefox and install ENCRY',
+                    actionLabel: 'Add Extension',
+                    isPrimary: true,
+                    onTap: () => _showAddExtensionDialog(context),
+                  ),
+                  const Divider(color: Color(0xFF242424), height: 24),
+                  _settingsRow(
+                    icon: Icons.vpn_key_rounded,
+                    iconColor: const Color(0xFFD4AF37),
+                    title: 'Copy Browser Pairing Token',
+                    subtitle: 'Pair once — stored encrypted with non-extractable WebCrypto + Windows DPAPI',
+                    actionLabel: 'Copy Token',
+                    onTap: () async {
+                      final token = await _browserBridge.getOrCreatePersistentToken();
+                      await ClipboardService.copySecret(token);
+                      if (context.mounted) {
+                        EncryToast.show(
+                          context,
+                          title: 'Pairing token copied',
+                          subtitle: 'Paste once into the ENCRY Browser Extension popup',
+                        );
+                      }
+                    },
+                  ),
+                ],
+              ),
+
+              if (Platform.isWindows) ...[
+                const SizedBox(height: 24),
+                _settingsSectionLabel('DESKTOP INTEGRATION'),
+                const SizedBox(height: 10),
+                _settingsCard(
+                  children: [
+                    _settingsRow(
+                      icon: Icons.desktop_windows_rounded,
+                      iconColor: Colors.grey[300]!,
+                      title: 'Desktop Shortcut',
+                      subtitle: 'Create a quick-launch ENCRY shortcut on your Windows Desktop',
+                      actionLabel: 'Create Shortcut',
+                      onTap: () => _createDesktopShortcut(context),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _settingsSectionLabel(String label) {
+    return Text(
+      label,
+      style: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 1.2,
+        color: Colors.grey[500],
+      ),
+    );
+  }
+
+  Widget _settingsCard({required List<Widget> children}) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0xFF141414),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF252525)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      ),
+    );
+  }
+
+  Widget _settingsRow({
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    required String subtitle,
+    required String actionLabel,
+    required VoidCallback onTap,
+    bool isPrimary = false,
+  }) {
+    return Row(
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: iconColor.withOpacity(0.12),
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: Icon(icon, color: iconColor, size: 21),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                subtitle,
+                style: TextStyle(color: Colors.grey[400], fontSize: 12.5),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 16),
+        ElevatedButton(
+          onPressed: onTap,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: isPrimary ? const Color(0xFFD4AF37) : const Color(0xFF222222),
+            foregroundColor: isPrimary ? Colors.black : Colors.white,
+            elevation: 0,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+              side: isPrimary ? BorderSide.none : const BorderSide(color: Color(0xFF333333)),
+            ),
+          ),
+          child: Text(actionLabel, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _showAddExtensionDialog(BuildContext context) async {
+    final browsers = await BrowserInstallerService.detectInstalledBrowsers();
+    if (!context.mounted) return;
+
+    if (browsers.isEmpty) {
+      EncryToast.error(
+        context,
+        'No supported browsers detected',
+        subtitle: 'Install Chrome, Edge, Brave, Opera, Vivaldi, or Firefox first.',
+      );
+      return;
+    }
+
+    final selectedIds = browsers.where((b) => b.isChromium).map((b) => b.id).toSet();
+    if (selectedIds.isEmpty) {
+      selectedIds.addAll(browsers.map((b) => b.id));
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final allSelected = selectedIds.length == browsers.length;
+          return AlertDialog(
+            backgroundColor: const Color(0xFF161616),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: const BorderSide(color: Color(0xFF2A2A2A)),
+            ),
+            title: const Row(
+              children: [
+                Icon(Icons.extension_rounded, color: Color(0xFFD4AF37), size: 22),
+                SizedBox(width: 10),
+                Text('Add ENCRY Extension', style: TextStyle(color: Colors.white, fontSize: 18)),
+              ],
+            ),
+            content: SizedBox(
+              width: 440,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Detected ${browsers.length} installed browser${browsers.length == 1 ? '' : 's'}. Select one or all to open and load the ENCRY extension:',
+                    style: TextStyle(color: Colors.grey[400], fontSize: 13),
+                  ),
+                  const SizedBox(height: 12),
+                  CheckboxListTile(
+                    value: allSelected,
+                    activeColor: const Color(0xFFD4AF37),
+                    checkColor: Colors.black,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Select All Detected Browsers', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13.5)),
+                    onChanged: (val) {
+                      setDialogState(() {
+                        if (val == true) {
+                          selectedIds.addAll(browsers.map((b) => b.id));
+                        } else {
+                          selectedIds.clear();
+                        }
+                      });
+                    },
+                  ),
+                  const Divider(color: Color(0xFF2A2A2A)),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 240),
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: browsers.length,
+                      itemBuilder: (_, i) {
+                        final b = browsers[i];
+                        return CheckboxListTile(
+                          value: selectedIds.contains(b.id),
+                          activeColor: const Color(0xFFD4AF37),
+                          checkColor: Colors.black,
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(b.name, style: const TextStyle(color: Colors.white, fontSize: 14)),
+                          subtitle: Text(
+                            b.isChromium ? 'Chromium · Auto-load & open ${b.extensionsUrl}' : 'Firefox · Opens about:debugging (Load Temporary Add-on)',
+                            style: TextStyle(color: Colors.grey[500], fontSize: 11.5),
+                          ),
+                          onChanged: (val) {
+                            setDialogState(() {
+                              if (val == true) {
+                                selectedIds.add(b.id);
+                              } else {
+                                selectedIds.remove(b.id);
+                              }
+                            });
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+              ),
+              ElevatedButton(
+                onPressed: selectedIds.isEmpty ? null : () => Navigator.pop(ctx, true),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFD4AF37),
+                  foregroundColor: Colors.black,
+                ),
+                child: Text('Add to ${selectedIds.length} Browser${selectedIds.length == 1 ? '' : 's'}'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    if (confirmed == true) {
+      final chosen = browsers.where((b) => selectedIds.contains(b.id)).toList();
+      final res = await BrowserInstallerService.installToBrowsers(chosen);
+      if (context.mounted) {
+        if (res.launched > 0) {
+          EncryToast.show(
+            context,
+            title: 'Opened ${res.launched} browser${res.launched == 1 ? '' : 's'}',
+            subtitle: res.extensionPath != null
+                ? 'Extension path copied. Enable Developer Mode & click Load unpacked if prompted.'
+                : 'Opened browser extensions page.',
+          );
+        } else {
+          EncryToast.error(context, 'Could not launch selected browsers');
+        }
+      }
+    }
+  }
+
   Widget _buildMainContent(BuildContext context, LayoutHints hints) {
     final vaultState = ref.watch(vaultProvider);
 
@@ -732,56 +1068,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     }
     
     if (_selectedSidebarIndex == 3) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.settings, size: 64, color: Colors.grey),
-            const SizedBox(height: 24),
-            const Text('Settings', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
-            const SizedBox(height: 32),
-            AntigravityActionButton(
-              text: 'Change Master Password',
-              isPrimary: true,
-              onTap: () => _showChangeMasterPasswordDialog(context),
-            ),
-            const SizedBox(height: 16),
-            AntigravityActionButton(
-              text: 'Export Vault (Encrypted)',
-              isPrimary: false,
-              onTap: () => EncryToast.info(
-                context,
-                'Vault already encrypted on disk',
-                subtitle: vaultState.filePath ?? 'Local .encry file',
-              ),
-            ),
-            if (Platform.isWindows) ...[
-              const SizedBox(height: 16),
-              AntigravityActionButton(
-                text: 'Create Desktop Shortcut',
-                isPrimary: false,
-                onTap: () => _createDesktopShortcut(context),
-              ),
-            ],
-            const SizedBox(height: 16),
-            AntigravityActionButton(
-              text: 'Copy Browser Extension Token',
-              isPrimary: false,
-              onTap: () async {
-                final token = await _browserBridge.getOrCreatePersistentToken();
-                await ClipboardService.copySecret(token);
-                if (context.mounted) {
-                  EncryToast.show(
-                    context,
-                    title: 'Pairing token copied',
-                    subtitle: 'Paste into the ENCRY Browser Extension popup',
-                  );
-                }
-              },
-            ),
-          ],
-        ),
-      );
+      return _buildSettingsView(context, vaultState);
     }
 
     // Default Vault view

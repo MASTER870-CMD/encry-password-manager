@@ -5,7 +5,7 @@
 
   <p>
     <img src="https://img.shields.io/badge/Encryption-AES--256--GCM-2ECC71?style=for-the-badge" alt="AES-256-GCM" />
-    <img src="https://img.shields.io/badge/KDF-PBKDF2--HMAC--SHA256%20(310k)-D4AF37?style=for-the-badge" alt="PBKDF2" />
+    <img src="https://img.shields.io/badge/KDF-Argon2id%20(64%20MiB)-D4AF37?style=for-the-badge" alt="Argon2id" />
     <img src="https://img.shields.io/badge/Built%20With-Flutter%20%26%20Dart-02569B?style=for-the-badge&logo=flutter" alt="Flutter" />
     <img src="https://img.shields.io/badge/License-Personal%20Free%20%7C%20Commercial%20Paid-white?style=for-the-badge" alt="License" />
   </p>
@@ -40,17 +40,17 @@ Designed and built by **Shashank Gowda NB**.
 ## Key Features
 
 - **Authenticated Vault Encryption (`AES-256-GCM`)**: Every `.encry` vault is encrypted with AES-256 in GCM mode, automatically rejecting any tampered or corrupted files.
-- **Hardened Key Derivation (`PBKDF2-HMAC-SHA256`)**: Derives a 256-bit key using **310,000 iterations** and a unique random 16-byte per-vault salt in a background isolate.
+- **Memory-Hard Key Derivation (`Argon2id`)**: Derives a 256-bit key using **Argon2id (64 MiB memory, 3 iterations, 4 lanes)** and a unique random 16-byte per-vault salt in a background isolate.
+- **Native Windows Memory & Token Protection**: Locks active key bytes in physical RAM with **`VirtualLock`** (anti-swap), wipes them with **`RtlZeroMemory`** on lock, and binds the local pairing token with **Windows DPAPI (`CryptProtectData`)**.
+- **Encrypted Embedded Assets**: App logo and siren audio are AES-256-GCM encrypted inside the compiled binary with zero plain `.png` or `.mp3` files on disk.
+- **Browser Extension & Multi-Browser Installer**: Pair once forever using a **non-extractable WebCrypto `CryptoKey`** in IndexedDB and an encrypted offline cache—works even when the desktop app is closed. Settings auto-detects Chrome, Edge, Brave, Opera, Vivaldi, and Firefox for fast setup.
 - **Cryptographic Password Generator**: Combines OS `Random.secure()` with **HMAC-SHA512 whitening** and **unbiased rejection sampling** (zero modulo bias), supporting 8–64 characters, ambiguous-character exclusion, and live entropy readout (bits).
-- **Offline-Ready Service Icons**: Automatically fetches service icons once when online and stores them encrypted inside your `.encry` vault so they render **100% offline**—even with no internet connection.
-- **Favorites, Search & Smart Sorting**: Star important logins, filter by **Favorites**, search by service/domain/username, and sort **A–Z**, **Z–A**, or **Recent**.
-- **Built-in Security Audit**: Scans your vault locally for weak (`< 12` chars) and reused passwords.
+- **Offline-Ready Service Icons & 30-Day Trash**: Automatically fetches service icons once when online and stores them encrypted inside your `.encry` vault; deleted items stay recoverable for 30 days before permanent purge.
 - **Active Defense**:
   - **25-second clipboard auto-clear** after copying any password
   - **5-minute inactivity auto-lock**
-  - **Exponential unlock cooldown** after repeated wrong master passwords
+  - **Continuous anti-mute intruder siren** (3+ wrong attempts force-unmute to 100% continuously until lockout ends)
   - **Atomic vault writes** (`.tmp` + flush + rename) to prevent file corruption
-- **Windows Desktop Installer**: Includes an Inno Setup script (`installer/encry_setup.iss`) and an in-app **Create Desktop Shortcut** option.
 
 ---
 
@@ -59,11 +59,12 @@ Designed and built by **Shashank Gowda NB**.
 | Layer | Implementation |
 | :--- | :--- |
 | **Symmetric Cipher** | `AES-256-GCM` with random 96-bit IV per save |
-| **Key Derivation** | `PBKDF2-HMAC-SHA256` (310,000 iterations, 16-byte random salt) |
+| **Key Derivation (v3)** | `Argon2id` (64 MiB memory, 3 iterations, 4 lanes, 16-byte random salt) |
+| **Native RAM Guard** | Windows `VirtualLock` (anti-pagefile swap) + `RtlZeroMemory` on lock |
+| **Extension Security** | Non-extractable WebCrypto `CryptoKey` + PBKDF2-SHA256 (310k) + AES-256-GCM cache + Windows DPAPI |
 | **Password Generator** | `Random.secure()` + `HMAC-SHA512` whitening + rejection sampling + Fisher-Yates shuffle |
 | **File Integrity** | GCM authentication tag + atomic `.tmp` write-and-rename |
-| **Memory & Clipboard** | 5-min inactivity auto-lock · 25-sec clipboard auto-clear |
-| **Legacy Compatibility** | Auto-migrates legacy v1 (`AES-CBC`) `.encry` vaults to v2 (`PBKDF2 + AES-GCM`) on unlock |
+| **Legacy Compatibility** | Auto-upgrades v1 (`AES-CBC`) and v2 (`PBKDF2`) `.encry` vaults to v3 (`Argon2id`) on unlock |
 
 ---
 
