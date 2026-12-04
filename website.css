@@ -101,12 +101,38 @@ code {
 .btn-download.btn-secondary:hover { box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08); }
 .cta-note { margin: -12px 0 22px; font-size: 12.5px; color: var(--muted); }
 .btn-lg { padding: 12px 20px; font-size: 14.5px; }
-.btn-primary { background: var(--accent); color: #ffffff; }
-.btn-primary:hover { background: var(--accent-hover); }
-.btn-secondary { background: #ffffff; color: var(--ink); border-color: var(--border); }
-.btn-secondary:hover { background: var(--surface); border-color: #cbd5e1; }
-.btn-text { background: transparent; color: var(--muted); }
-.btn-text:hover { color: var(--ink); }
+.btn-primary,
+.btn-primary:focus {
+  background: var(--accent) !important;
+  color: #ffffff !important;
+  border-color: var(--accent) !important;
+}
+.btn-primary:hover {
+  background: var(--accent-hover) !important;
+  color: #ffffff !important;
+  border-color: var(--accent-hover) !important;
+}
+.btn-secondary,
+.btn-secondary:focus {
+  background: #ffffff !important;
+  color: var(--ink) !important;
+  border-color: var(--border) !important;
+}
+.btn-secondary:hover {
+  background: #f1f5f9 !important;
+  color: var(--ink) !important;
+  border-color: #94a3b8 !important;
+}
+.btn-text,
+.btn-text:focus {
+  background: transparent !important;
+  color: var(--muted) !important;
+  border-color: transparent !important;
+}
+.btn-text:hover {
+  background: var(--surface) !important;
+  color: var(--ink) !important;
+}
 
 /* Hero */
 .hero {
