@@ -14,6 +14,7 @@ typedef SaveCredentialCallback = Future<void> Function({
 });
 
 typedef GetCredentialsCallback = List<VaultItem> Function(String domain);
+typedef GetAllCredentialsCallback = List<VaultItem> Function();
 
 /// Authenticated loopback HTTP bridge (127.0.0.1:47892) for the ENCRY
 /// Chrome / Edge / Brave browser extension.
@@ -56,6 +57,7 @@ class BrowserBridgeService {
   Future<void> start({
     required SaveCredentialCallback onSaveCredential,
     required GetCredentialsCallback onGetCredentials,
+    required GetAllCredentialsCallback onGetAllCredentials,
   }) async {
     if (_server != null) return;
     await getOrCreatePersistentToken();
@@ -82,6 +84,26 @@ class BrowserBridgeService {
         if (request.method == 'GET' && request.uri.path == '/status') {
           request.response.statusCode = HttpStatus.ok;
           request.response.write(jsonEncode({'ok': true, 'unlocked': true}));
+          await request.response.close();
+          return;
+        }
+
+        if (request.method == 'GET' && request.uri.path == '/all-credentials') {
+          final allItems = onGetAllCredentials();
+          request.response.statusCode = HttpStatus.ok;
+          request.response.write(jsonEncode({
+            'ok': true,
+            'items': allItems
+                .map((i) => {
+                      'id': i.id,
+                      'serviceName': i.serviceName,
+                      'domain': i.domain,
+                      'username': i.username,
+                      'phone': i.phone,
+                      'password': i.password,
+                    })
+                .toList(),
+          }));
           await request.response.close();
           return;
         }

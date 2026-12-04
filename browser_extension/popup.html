@@ -14,11 +14,27 @@
       animation: fadePopup 0.2s ease;
     }
     @keyframes fadePopup { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
-    .head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .head-left { display: flex; align-items: center; gap: 10px; }
     .head img { width: 28px; height: 28px; border-radius: 7px; }
     h2 { margin: 0; font-size: 16px; color: #d4af37; }
+    .icon-btn {
+      background: #1c1c22;
+      border: 1px solid #2e2e38;
+      color: #a0a0ab;
+      border-radius: 7px;
+      width: 28px;
+      height: 28px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.15s ease;
+    }
+    .icon-btn:hover { color: #d4af37; border-color: #d4af37; }
     p { margin: 0 0 12px; font-size: 12px; color: #a0a0ab; line-height: 1.45; }
-    input {
+    input[type="password"] {
       width: 100%;
       box-sizing: border-box;
       padding: 10px 11px;
@@ -30,8 +46,8 @@
       margin-bottom: 10px;
       transition: border-color 0.15s ease;
     }
-    input:focus { outline: none; border-color: #d4af37; }
-    button {
+    input[type="password"]:focus { outline: none; border-color: #d4af37; }
+    .primary-btn {
       width: 100%;
       padding: 10px;
       background: #d4af37;
@@ -42,15 +58,15 @@
       cursor: pointer;
       transition: background 0.15s ease;
     }
-    button:hover { background: #e5c14d; }
+    .primary-btn:hover { background: #e5c14d; }
     .status {
-      margin-top: 12px;
       font-size: 12px;
-      padding: 9px 10px;
+      padding: 10px 12px;
       border-radius: 8px;
       background: #1b1b22;
       border: 1px solid #282832;
       color: #bbb;
+      line-height: 1.45;
     }
     label {
       display: flex;
@@ -59,22 +75,32 @@
       font-size: 12px;
       margin-top: 12px;
       cursor: pointer;
+      color: #d0d0d8;
     }
   </style>
 </head>
 <body>
   <div class="head">
-    <img src="icons/icon48.png" alt="ENCRY" />
-    <h2>ENCRY Bridge</h2>
+    <div class="head-left">
+      <img src="icons/icon48.png" alt="ENCRY" />
+      <h2>ENCRY Bridge</h2>
+    </div>
+    <button id="rePairBtn" class="icon-btn" title="Change pairing token">⚙</button>
   </div>
-  <p>Paste your pairing token from <b>ENCRY → Settings → Copy Browser Extension Token</b>.</p>
-  <input id="tokenInput" type="password" placeholder="Paste pairing token..." />
-  <button id="saveBtn">Connect</button>
+
+  <div id="pairSection">
+    <p>Paste your pairing token from <b>ENCRY → Settings → Copy Browser Extension Token</b>.</p>
+    <input id="tokenInput" type="password" placeholder="Paste pairing token..." />
+    <button id="saveBtn" class="primary-btn">Connect</button>
+  </div>
+
+  <div id="statusBox" class="status" style="margin-top:10px;">Checking ENCRY status...</div>
+
   <label>
     <input id="autoDetectCheckbox" type="checkbox" style="width:auto;margin:0;" />
     Auto-detect sign-ups &amp; show AutoFill icon
   </label>
-  <div id="statusBox" class="status">Checking ENCRY status...</div>
+
   <script src="popup.js"></script>
 </body>
 </html>

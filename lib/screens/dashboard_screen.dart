@@ -41,6 +41,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   Future<void> _startBrowserBridge() async {
     await _browserBridge.start(
+      onGetAllCredentials: () {
+        final vault = ref.read(vaultProvider).vault;
+        if (vault == null) return [];
+        return vault.items.where((item) => !item.isDeleted).toList();
+      },
       onGetCredentials: (domain) {
         final vault = ref.read(vaultProvider).vault;
         if (vault == null || domain.isEmpty) return [];

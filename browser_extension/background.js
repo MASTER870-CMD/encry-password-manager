@@ -1,5 +1,18 @@
 const BRIDGE_URL = 'http://127.0.0.1:47892';
 
+// Background sync every 1 minute to flush offline saves & refresh encrypted cache.
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.alarms.create('encrySyncAlarm', { periodInMinutes: 1 });
+});
+chrome.runtime.onStartup.addListener(() => {
+  chrome.alarms.create('encrySyncAlarm', { periodInMinutes: 1 });
+});
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === 'encrySyncAlarm') {
+    checkStatus().catch(() => {});
+  }
+});
+
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.type === 'SAVE_CREDENTIAL') {
     handleSaveCredential(message.payload)
@@ -115,6 +128,25 @@ function domainMatches(host, itemDomain) {
   return h === d || h.endsWith(`.${d}`) || d.endsWith(`.${h}`);
 }
 
+async function syncAllVaultCredentials(token) {
+  const resp = await fetch(`${BRIDGE_URL}/all-credentials`, {
+    method: 'GET',
+    headers: { 'X-Encry-Token': token }
+  });
+  if (!resp.ok) return;
+  const data = await resp.json();
+  if (!data.ok || !Array.isArray(data.items)) return;
+
+  const grouped = {};
+  for (const item of data.items) {
+    const dom = normalizeDomain(item.domain);
+    if (!dom) continue;
+    grouped[dom] = grouped[dom] || [];
+    grouped[dom].push(item);
+  }
+  await saveVaultCache(token, grouped);
+}
+
 async function checkStatus() {
   const token = await getToken();
   if (!token) return { ok: false, error: 'No pairing token configured' };
@@ -130,8 +162,9 @@ async function checkStatus() {
     }
     if (data.ok && data.unlocked) {
       await flushPendingSaves(token);
+      await syncAllVaultCredentials(token);
       await chrome.storage.local.set({ encryPairedOnce: true });
-      return { ok: true, unlocked: true };
+      return { ok: true, unlocked: true, paired: true };
     }
     return data;
   } catch {
@@ -141,6 +174,7 @@ async function checkStatus() {
       return {
         ok: true,
         standby: true,
+        paired: true,
         pendingCount: pending.length
       };
     }
@@ -163,11 +197,9 @@ async function handleGetCredentials(domain) {
       return { ok: false, items: [], error: 'Invalid pairing token' };
     }
     if (data.ok && Array.isArray(data.items)) {
-      const cache = await loadVaultCache(token);
-      cache[cleanDomain] = data.items;
-      await saveVaultCache(token, cache);
-      await chrome.storage.local.set({ encryPairedOnce: true });
       await flushPendingSaves(token);
+      await syncAllVaultCredentials(token);
+      await chrome.storage.local.set({ encryPairedOnce: true });
       return data;
     }
   } catch {
@@ -213,9 +245,7 @@ async function handleSaveCredential(payload) {
       return { ok: false, error: 'Invalid pairing token' };
     }
     if (data.ok) {
-      const cache = await loadVaultCache(token);
-      cache[cleanDomain] = [...(cache[cleanDomain] || []), payload];
-      await saveVaultCache(token, cache);
+      await syncAllVaultCredentials(token);
       await chrome.storage.local.set({ encryPairedOnce: true });
     }
     return data;
