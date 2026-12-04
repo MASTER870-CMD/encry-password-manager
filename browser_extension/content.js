@@ -107,17 +107,17 @@
         });
       }
 
-      dropdown.addEventListener('mouseenter', () => clearTimeout(hideTimer));
-      dropdown.addEventListener('mouseleave', () => {
-        hideTimer = setTimeout(removeDropdown, 220);
-      });
-      badgeEl.addEventListener('mouseleave', () => {
-        hideTimer = setTimeout(removeDropdown, 220);
-      });
-
+      dropdown.addEventListener('click', (e) => e.stopPropagation());
       document.documentElement.appendChild(dropdown);
     });
   }
+
+  document.addEventListener('click', (e) => {
+    const dropdown = document.getElementById(DROPDOWN_ID);
+    if (dropdown && !dropdown.contains(e.target) && !e.target.classList?.contains(BADGE_CLASS)) {
+      removeDropdown();
+    }
+  });
 
   function attachInputBadges() {
     if (!document.getElementById('encry-ext-styles')) {
@@ -134,7 +134,7 @@
       const badge = document.createElement('img');
       badge.src = LOGO_URL;
       badge.className = BADGE_CLASS;
-      badge.title = 'ENCRY: Hover or click to auto-fill saved accounts';
+      badge.title = 'ENCRY: Click to auto-fill saved accounts';
       badge.style.cssText = `
         position: fixed;
         width: 20px;
@@ -163,7 +163,6 @@
 
       badge.addEventListener('mouseenter', () => {
         badge.style.transform = 'scale(1.1)';
-        showAutofillDropdown(input, badge);
       });
       badge.addEventListener('mouseleave', () => {
         badge.style.transform = 'scale(1)';
@@ -171,7 +170,12 @@
       badge.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        showAutofillDropdown(input, badge);
+        const existing = document.getElementById(DROPDOWN_ID);
+        if (existing) {
+          removeDropdown();
+        } else {
+          showAutofillDropdown(input, badge);
+        }
       });
 
       document.documentElement.appendChild(badge);
