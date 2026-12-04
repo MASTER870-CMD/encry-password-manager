@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../models/vault_item.dart';
 
 typedef SaveCredentialCallback = Future<void> Function({
   required String serviceName,
@@ -11,15 +13,30 @@ typedef SaveCredentialCallback = Future<void> Function({
   required String notes,
 });
 
-/// Authenticated loopback HTTP bridge (127.0.0.1:47892) for the ENCRY v2
+typedef GetCredentialsCallback = List<VaultItem> Function(String domain);
+
+/// Authenticated loopback HTTP bridge (127.0.0.1:47892) for the ENCRY
 /// Chrome / Edge / Brave browser extension.
 class BrowserBridgeService {
   static const int port = 47892;
+  static const String _tokenPrefsKey = 'encry_bridge_token';
 
   HttpServer? _server;
   String? _sessionToken;
 
   String get sessionToken => _sessionToken ??= _generateToken();
+
+  Future<String> getOrCreatePersistentToken() async {
+    if (_sessionToken != null) return _sessionToken!;
+    final prefs = await SharedPreferences.getInstance();
+    var saved = prefs.getString(_tokenPrefsKey);
+    if (saved == null || saved.length < 16) {
+      saved = _generateToken();
+      await prefs.setString(_tokenPrefsKey, saved);
+    }
+    _sessionToken = saved;
+    return saved;
+  }
 
   String _generateToken() {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -36,9 +53,12 @@ class BrowserBridgeService {
     return diff == 0;
   }
 
-  Future<void> start({required SaveCredentialCallback onSaveCredential}) async {
+  Future<void> start({
+    required SaveCredentialCallback onSaveCredential,
+    required GetCredentialsCallback onGetCredentials,
+  }) async {
     if (_server != null) return;
-    _sessionToken ??= _generateToken();
+    await getOrCreatePersistentToken();
 
     try {
       _server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
@@ -51,7 +71,7 @@ class BrowserBridgeService {
           return;
         }
 
-        final token = request.headers.value('x-encry-token') ?? '';
+        final token = (request.headers.value('x-encry-token') ?? '').trim();
         if (!_constantTimeEquals(token, _sessionToken!)) {
           request.response.statusCode = HttpStatus.unauthorized;
           request.response.write(jsonEncode({'ok': false, 'error': 'Invalid pairing token'}));
@@ -62,6 +82,27 @@ class BrowserBridgeService {
         if (request.method == 'GET' && request.uri.path == '/status') {
           request.response.statusCode = HttpStatus.ok;
           request.response.write(jsonEncode({'ok': true, 'unlocked': true}));
+          await request.response.close();
+          return;
+        }
+
+        if (request.method == 'GET' && request.uri.path == '/credentials') {
+          final domain = (request.uri.queryParameters['domain'] ?? '').trim().toLowerCase();
+          final matches = onGetCredentials(domain);
+          request.response.statusCode = HttpStatus.ok;
+          request.response.write(jsonEncode({
+            'ok': true,
+            'items': matches
+                .map((i) => {
+                      'id': i.id,
+                      'serviceName': i.serviceName,
+                      'domain': i.domain,
+                      'username': i.username,
+                      'phone': i.phone,
+                      'password': i.password,
+                    })
+                .toList(),
+          }));
           await request.response.close();
           return;
         }
@@ -122,6 +163,5 @@ class BrowserBridgeService {
   Future<void> stop() async {
     await _server?.close(force: true);
     _server = null;
-    _sessionToken = null;
   }
 }

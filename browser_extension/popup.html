@@ -5,42 +5,51 @@
   <title>ENCRY Extension</title>
   <style>
     body {
-      width: 300px;
+      width: 310px;
       margin: 0;
-      padding: 16px;
-      background: #121212;
+      padding: 18px;
+      background: #121216;
       color: #ffffff;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      animation: fadePopup 0.2s ease;
     }
-    h2 { margin: 0 0 6px; font-size: 16px; color: #d4af37; }
-    p { margin: 0 0 12px; font-size: 12px; color: #a0a0a0; }
+    @keyframes fadePopup { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .head img { width: 28px; height: 28px; border-radius: 7px; }
+    h2 { margin: 0; font-size: 16px; color: #d4af37; }
+    p { margin: 0 0 12px; font-size: 12px; color: #a0a0ab; line-height: 1.45; }
     input {
       width: 100%;
       box-sizing: border-box;
-      padding: 9px 10px;
-      background: #1e1e1e;
-      border: 1px solid #2e2e2e;
+      padding: 10px 11px;
+      background: #1c1c22;
+      border: 1px solid #2e2e38;
       border-radius: 8px;
       color: #fff;
       font-size: 12px;
       margin-bottom: 10px;
+      transition: border-color 0.15s ease;
     }
+    input:focus { outline: none; border-color: #d4af37; }
     button {
       width: 100%;
-      padding: 9px;
+      padding: 10px;
       background: #d4af37;
       color: #111;
       border: none;
       border-radius: 8px;
       font-weight: 700;
       cursor: pointer;
+      transition: background 0.15s ease;
     }
+    button:hover { background: #e5c14d; }
     .status {
-      margin-top: 10px;
+      margin-top: 12px;
       font-size: 12px;
-      padding: 8px;
+      padding: 9px 10px;
       border-radius: 8px;
-      background: #1c1c1c;
+      background: #1b1b22;
+      border: 1px solid #282832;
       color: #bbb;
     }
     label {
@@ -54,13 +63,16 @@
   </style>
 </head>
 <body>
-  <h2>ENCRY v2 Bridge</h2>
-  <p>Paste your pairing token from ENCRY → Settings → Copy Browser Extension Token.</p>
+  <div class="head">
+    <img src="icons/icon48.png" alt="ENCRY" />
+    <h2>ENCRY Bridge</h2>
+  </div>
+  <p>Paste your pairing token from <b>ENCRY → Settings → Copy Browser Extension Token</b>.</p>
   <input id="tokenInput" type="password" placeholder="Paste pairing token..." />
   <button id="saveBtn">Connect</button>
   <label>
     <input id="autoDetectCheckbox" type="checkbox" style="width:auto;margin:0;" />
-    Auto-detect website sign-ups &amp; logins
+    Auto-detect sign-ups &amp; show AutoFill icon
   </label>
   <div id="statusBox" class="status">Checking ENCRY status...</div>
   <script src="popup.js"></script>

@@ -8,6 +8,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 
+  if (message.type === 'GET_CREDENTIALS') {
+    handleGetCredentials(message.domain)
+      .then((res) => sendResponse(res))
+      .catch((err) => sendResponse({ ok: false, items: [], error: err.message }));
+    return true;
+  }
+
   if (message.type === 'CHECK_STATUS') {
     checkStatus()
       .then((res) => sendResponse(res))
@@ -18,7 +25,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
 async function getToken() {
   const { encryToken } = await chrome.storage.local.get(['encryToken']);
-  return encryToken || '';
+  return (encryToken || '').trim();
 }
 
 async function checkStatus() {
@@ -26,6 +33,17 @@ async function checkStatus() {
   if (!token) return { ok: false, error: 'No pairing token configured' };
 
   const resp = await fetch(`${BRIDGE_URL}/status`, {
+    method: 'GET',
+    headers: { 'X-Encry-Token': token }
+  });
+  return await resp.json();
+}
+
+async function handleGetCredentials(domain) {
+  const token = await getToken();
+  if (!token) return { ok: false, items: [], error: 'Not paired' };
+
+  const resp = await fetch(`${BRIDGE_URL}/credentials?domain=${encodeURIComponent(domain)}`, {
     method: 'GET',
     headers: { 'X-Encry-Token': token }
   });

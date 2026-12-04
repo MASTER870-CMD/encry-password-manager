@@ -41,6 +41,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   Future<void> _startBrowserBridge() async {
     await _browserBridge.start(
+      onGetCredentials: (domain) {
+        final vault = ref.read(vaultProvider).vault;
+        if (vault == null || domain.isEmpty) return [];
+        final cleanHost = domain.replaceFirst(RegExp(r'^www\.'), '').toLowerCase();
+        return vault.items.where((item) {
+          if (item.isDeleted) return false;
+          final itemDomain = item.domain.replaceFirst(RegExp(r'^www\.'), '').toLowerCase();
+          if (itemDomain.isEmpty) return false;
+          return cleanHost == itemDomain ||
+              cleanHost.endsWith('.$itemDomain') ||
+              itemDomain.endsWith('.$cleanHost');
+        }).toList();
+      },
       onSaveCredential: ({
         required serviceName,
         required domain,
@@ -748,13 +761,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             AntigravityActionButton(
               text: 'Copy Browser Extension Token',
               isPrimary: false,
-              onTap: () {
-                ClipboardService.copySecret(_browserBridge.sessionToken);
-                EncryToast.show(
-                  context,
-                  title: 'Pairing token copied',
-                  subtitle: 'Paste into the ENCRY Browser Extension popup',
-                );
+              onTap: () async {
+                final token = await _browserBridge.getOrCreatePersistentToken();
+                await ClipboardService.copySecret(token);
+                if (context.mounted) {
+                  EncryToast.show(
+                    context,
+                    title: 'Pairing token copied',
+                    subtitle: 'Paste into the ENCRY Browser Extension popup',
+                  );
+                }
               },
             ),
           ],

@@ -1,6 +1,182 @@
 (() => {
   const BANNER_ID = 'encry-save-prompt-banner';
+  const DROPDOWN_ID = 'encry-autofill-dropdown';
+  const BADGE_CLASS = 'encry-field-badge';
+  const LOGO_URL = chrome.runtime.getURL('icons/icon48.png');
   let lastPromptKey = '';
+  let hideTimer = null;
+
+  function setNativeValue(input, value) {
+    if (!input) return;
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+    if (setter) {
+      setter.call(input, value);
+    } else {
+      input.value = value;
+    }
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function isEmailOrLoginInput(el) {
+    if (!el || el.tagName !== 'INPUT') return false;
+    if (el.disabled || el.readOnly || el.offsetParent === null) return false;
+    const type = (el.type || 'text').toLowerCase();
+    if (!['email', 'text', 'tel'].includes(type)) return false;
+    if (type === 'email') return true;
+    const hint = `${el.name} ${el.id} ${el.autocomplete} ${el.placeholder} ${el.getAttribute('aria-label') || ''}`.toLowerCase();
+    return /email|user|login|account|identifier|phone|mobile/.test(hint);
+  }
+
+  function removeDropdown() {
+    const existing = document.getElementById(DROPDOWN_ID);
+    if (existing) existing.remove();
+  }
+
+  function showAutofillDropdown(targetInput, badgeEl) {
+    clearTimeout(hideTimer);
+    const domain = window.location.hostname.replace(/^www\./, '');
+
+    chrome.runtime.sendMessage({ type: 'GET_CREDENTIALS', domain }, (resp) => {
+      removeDropdown();
+      const rect = targetInput.getBoundingClientRect();
+      const dropdown = document.createElement('div');
+      dropdown.id = DROPDOWN_ID;
+      dropdown.style.cssText = `
+        position: fixed;
+        top: ${Math.min(rect.bottom + 6, window.innerHeight - 220)}px;
+        left: ${Math.max(12, Math.min(rect.left, window.innerWidth - 310))}px;
+        width: ${Math.max(260, Math.min(rect.width, 340))}px;
+        max-height: 240px;
+        overflow-y: auto;
+        z-index: 2147483647;
+        background: #141418;
+        color: #ffffff;
+        border: 1px solid #2c2c36;
+        border-radius: 12px;
+        box-shadow: 0 14px 34px rgba(0,0,0,0.55);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        padding: 6px;
+        animation: encryFadeIn 0.16s ease;
+      `;
+
+      const header = document.createElement('div');
+      header.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 8px;border-bottom:1px solid #24242c;margin-bottom:4px;font-size:11.5px;color:#d4af37;font-weight:600;';
+      header.innerHTML = `<img src="${LOGO_URL}" style="width:16px;height:16px;border-radius:4px;" /> <span>ENCRY Accounts (${domain})</span>`;
+      dropdown.appendChild(header);
+
+      const items = (resp && resp.ok && Array.isArray(resp.items)) ? resp.items : [];
+      if (items.length === 0) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'padding:10px 8px;font-size:12px;color:#999;';
+        empty.textContent = resp?.ok ? 'No saved accounts for this site yet.' : 'Unlock ENCRY & pair token in extension popup.';
+        dropdown.appendChild(empty);
+      } else {
+        items.forEach((item) => {
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.style.cssText = `
+            width: 100%;
+            text-align: left;
+            background: transparent;
+            border: none;
+            color: #fff;
+            padding: 8px 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+          `;
+          row.innerHTML = `
+            <span style="font-size:13px;font-weight:600;">${item.serviceName}</span>
+            <span style="font-size:11.5px;color:#a0a0ab;">${item.username || item.phone}</span>
+          `;
+          row.addEventListener('mouseenter', () => { row.style.background = '#23232c'; });
+          row.addEventListener('mouseleave', () => { row.style.background = 'transparent'; });
+          row.addEventListener('click', () => {
+            setNativeValue(targetInput, item.username || item.phone || '');
+            const scope = targetInput.form || document;
+            const pwInput = scope.querySelector('input[type="password"]');
+            if (pwInput) {
+              setNativeValue(pwInput, item.password || '');
+            }
+            removeDropdown();
+          });
+          dropdown.appendChild(row);
+        });
+      }
+
+      dropdown.addEventListener('mouseenter', () => clearTimeout(hideTimer));
+      dropdown.addEventListener('mouseleave', () => {
+        hideTimer = setTimeout(removeDropdown, 220);
+      });
+      badgeEl.addEventListener('mouseleave', () => {
+        hideTimer = setTimeout(removeDropdown, 220);
+      });
+
+      document.documentElement.appendChild(dropdown);
+    });
+  }
+
+  function attachInputBadges() {
+    if (!document.getElementById('encry-ext-styles')) {
+      const style = document.createElement('style');
+      style.id = 'encry-ext-styles';
+      style.textContent = `@keyframes encryFadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }`;
+      document.head.appendChild(style);
+    }
+
+    document.querySelectorAll('input').forEach((input) => {
+      if (input.dataset.encryAttached || !isEmailOrLoginInput(input)) return;
+      input.dataset.encryAttached = '1';
+
+      const badge = document.createElement('img');
+      badge.src = LOGO_URL;
+      badge.className = BADGE_CLASS;
+      badge.title = 'ENCRY: Hover or click to auto-fill saved accounts';
+      badge.style.cssText = `
+        position: fixed;
+        width: 20px;
+        height: 20px;
+        border-radius: 5px;
+        cursor: pointer;
+        z-index: 2147483646;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+        transition: transform 0.15s ease;
+      `;
+
+      const positionBadge = () => {
+        if (!document.body.contains(input) || input.offsetParent === null) {
+          badge.style.display = 'none';
+          return;
+        }
+        const r = input.getBoundingClientRect();
+        badge.style.display = 'block';
+        badge.style.top = `${r.top + (r.height - 20) / 2}px`;
+        badge.style.left = `${r.right - 28}px`;
+      };
+
+      positionBadge();
+      window.addEventListener('scroll', positionBadge, { passive: true });
+      window.addEventListener('resize', positionBadge, { passive: true });
+
+      badge.addEventListener('mouseenter', () => {
+        badge.style.transform = 'scale(1.1)';
+        showAutofillDropdown(input, badge);
+      });
+      badge.addEventListener('mouseleave', () => {
+        badge.style.transform = 'scale(1)';
+      });
+      badge.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        showAutofillDropdown(input, badge);
+      });
+
+      document.documentElement.appendChild(badge);
+    });
+  }
 
   function findIdentifierInput(container, passwordInput) {
     const scope = container || document;
@@ -58,7 +234,7 @@
       top: 18px;
       right: 18px;
       z-index: 2147483647;
-      background: #141414;
+      background: #141418;
       color: #ffffff;
       border: 1px solid #d4af37;
       border-radius: 14px;
@@ -66,11 +242,15 @@
       width: 330px;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       box-shadow: 0 14px 36px rgba(0,0,0,0.65);
+      animation: encryFadeIn 0.2s ease;
     `;
 
     banner.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-        <strong style="font-size:14px;color:#d4af37;">Save password in ENCRY?</strong>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <img src="${LOGO_URL}" style="width:20px;height:20px;border-radius:5px;" />
+          <strong style="font-size:14px;color:#d4af37;">Save password in ENCRY?</strong>
+        </div>
         <button id="encry-close-btn" style="background:none;border:none;color:#888;cursor:pointer;font-size:16px;">✕</button>
       </div>
       <div style="font-size:12px;color:#bbb;margin-bottom:12px;word-break:break-all;">
@@ -108,15 +288,22 @@
     });
   }
 
-  document.addEventListener(
-    'submit',
-    (e) => {
-      chrome.storage.local.get(['encryAutoDetect'], ({ encryAutoDetect }) => {
-        if (encryAutoDetect === false) return;
-        const cred = extractCredential(e.target);
-        if (cred) showSavePrompt(cred);
-      });
-    },
-    true
-  );
+  function tryPromptFromContainer(container) {
+    chrome.storage.local.get(['encryAutoDetect'], ({ encryAutoDetect }) => {
+      if (encryAutoDetect === false) return;
+      const cred = extractCredential(container);
+      if (cred) showSavePrompt(cred);
+    });
+  }
+
+  document.addEventListener('submit', (e) => tryPromptFromContainer(e.target), true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target?.type === 'password') {
+      tryPromptFromContainer(e.target.form || document);
+    }
+  }, true);
+
+  attachInputBadges();
+  const domObserver = new MutationObserver(() => attachInputBadges());
+  domObserver.observe(document.body, { childList: true, subtree: true });
 })();
