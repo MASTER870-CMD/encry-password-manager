@@ -22,8 +22,8 @@
     if (!el || el.tagName !== 'INPUT') return false;
     if (el.disabled || el.readOnly || el.offsetParent === null) return false;
     const type = (el.type || 'text').toLowerCase();
-    if (!['email', 'text', 'tel'].includes(type)) return false;
-    if (type === 'email') return true;
+    if (type === 'password' || type === 'email') return true;
+    if (!['text', 'tel'].includes(type)) return false;
     const hint = `${el.name} ${el.id} ${el.autocomplete} ${el.placeholder} ${el.getAttribute('aria-label') || ''}`.toLowerCase();
     return /email|user|login|account|identifier|phone|mobile/.test(hint);
   }
@@ -95,11 +95,23 @@
           row.addEventListener('mouseenter', () => { row.style.background = '#23232c'; });
           row.addEventListener('mouseleave', () => { row.style.background = 'transparent'; });
           row.addEventListener('click', () => {
-            setNativeValue(targetInput, item.username || item.phone || '');
+            const isPasswordField = (targetInput.type || '').toLowerCase() === 'password';
             const scope = targetInput.form || document;
-            const pwInput = scope.querySelector('input[type="password"]');
-            if (pwInput) {
-              setNativeValue(pwInput, item.password || '');
+
+            if (isPasswordField) {
+              setNativeValue(targetInput, item.password || '');
+              const idField = Array.from(scope.querySelectorAll('input')).find(
+                (el) => el !== targetInput && isEmailOrLoginInput(el) && (el.type || '').toLowerCase() !== 'password'
+              );
+              if (idField && !idField.value) {
+                setNativeValue(idField, item.username || item.phone || '');
+              }
+            } else {
+              setNativeValue(targetInput, item.username || item.phone || '');
+              const pwInput = scope.querySelector('input[type="password"]');
+              if (pwInput) {
+                setNativeValue(pwInput, item.password || '');
+              }
             }
             removeDropdown();
           });
@@ -182,7 +194,7 @@
     });
   }
 
-  function findIdentifierInput(container, passwordInput) {
+  function findIdentifierValue(container, passwordInput) {
     const scope = container || document;
     const candidates = Array.from(
       scope.querySelectorAll('input[type="email"], input[type="tel"], input[type="text"], input:not([type])')
@@ -192,7 +204,17 @@
       const hint = `${el.name} ${el.id} ${el.autocomplete} ${el.placeholder}`.toLowerCase();
       return /email|user|login|account|phone|mobile|tel/.test(hint);
     });
-    return priority || candidates[0] || null;
+    const chosen = priority || candidates[0];
+    if (chosen) return chosen.value.trim();
+
+    // Support 2-step logins (e.g. Google/Microsoft) where email was entered on step 1
+    // or shown as a chip/data-email attribute on step 2.
+    const emailChip = document.querySelector('[data-email], [data-identifier]');
+    if (emailChip) {
+      const val = (emailChip.getAttribute('data-email') || emailChip.getAttribute('data-identifier') || '').trim();
+      if (val) return val;
+    }
+    return sessionStorage.getItem('encry_last_identifier') || '';
   }
 
   function extractCredential(container) {
@@ -203,11 +225,10 @@
     if (pwInputs.length === 0) return null;
 
     const passwordInput = pwInputs[pwInputs.length - 1];
-    const idInput = findIdentifierInput(scope, passwordInput);
-    if (!idInput) return null;
+    const rawId = findIdentifierValue(scope, passwordInput);
+    if (!rawId) return null;
 
-    const rawId = idInput.value.trim();
-    const isPhone = idInput.type === 'tel' || /^\+?[0-9\s\-()]{7,16}$/.test(rawId);
+    const isPhone = /^\+?[0-9\s\-()]{7,16}$/.test(rawId);
     const domain = window.location.hostname.replace(/^www\./, '');
     const serviceName = domain.split('.')[0]
       ? domain.split('.')[0].charAt(0).toUpperCase() + domain.split('.')[0].slice(1)
@@ -299,6 +320,13 @@
       if (cred) showSavePrompt(cred);
     });
   }
+
+  document.addEventListener('input', (e) => {
+    if (e.target?.tagName === 'INPUT' && isEmailOrLoginInput(e.target) && (e.target.type || '').toLowerCase() !== 'password') {
+      const v = e.target.value.trim();
+      if (v) sessionStorage.setItem('encry_last_identifier', v);
+    }
+  }, true);
 
   document.addEventListener('submit', (e) => tryPromptFromContainer(e.target), true);
   document.addEventListener('keydown', (e) => {
