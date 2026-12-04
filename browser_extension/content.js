@@ -18,14 +18,40 @@
     input.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
+  function isVisibleElement(el) {
+    if (!el || !document.body.contains(el)) return false;
+    if (el.offsetParent === null) return false;
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) === 0) {
+      return false;
+    }
+    const r = el.getBoundingClientRect();
+    return r.width >= 40 && r.height >= 16 && r.bottom > 0 && r.top < window.innerHeight;
+  }
+
   function isEmailOrLoginInput(el) {
-    if (!el || el.tagName !== 'INPUT') return false;
-    if (el.disabled || el.readOnly || el.offsetParent === null) return false;
+    if (!isVisibleElement(el) || el.tagName !== 'INPUT') return false;
+    if (el.disabled || el.readOnly) return false;
+
     const type = (el.type || 'text').toLowerCase();
+    const role = (el.getAttribute('role') || '').toLowerCase();
+    const hint = `${el.name} ${el.id} ${el.autocomplete} ${el.placeholder} ${el.getAttribute('aria-label') || ''}`.toLowerCase();
+
+    // Never attach to search bars, filter boxes, or non-login inputs.
+    if (type === 'search' || role === 'searchbox' || role === 'combobox') return false;
+    if (/\b(search|filter|query|find|lookup)\b/.test(hint)) return false;
+
     if (type === 'password' || type === 'email') return true;
     if (!['text', 'tel'].includes(type)) return false;
-    const hint = `${el.name} ${el.id} ${el.autocomplete} ${el.placeholder} ${el.getAttribute('aria-label') || ''}`.toLowerCase();
-    return /email|user|login|account|identifier|phone|mobile/.test(hint);
+
+    const isLoginHint = /\b(email|e-mail|username|user_name|userid|login|account|identifier|phone|mobile)\b/.test(hint);
+    if (!isLoginHint) return false;
+
+    // Require either a password field nearby or explicit login/email autocomplete.
+    const scope = el.form || document;
+    const hasPasswordNearby = Boolean(scope.querySelector('input[type="password"]'));
+    const hasLoginAutocomplete = ['username', 'email', 'tel'].includes((el.autocomplete || '').toLowerCase());
+    return hasPasswordNearby || hasLoginAutocomplete;
   }
 
   function removeDropdown() {
@@ -131,6 +157,27 @@
     }
   });
 
+  const badgeRefs = [];
+
+  function syncAllBadgePositions() {
+    for (let i = badgeRefs.length - 1; i >= 0; i--) {
+      const { input, badge } = badgeRefs[i];
+      if (!document.body.contains(input)) {
+        badge.remove();
+        badgeRefs.splice(i, 1);
+        continue;
+      }
+      if (!isVisibleElement(input)) {
+        badge.style.display = 'none';
+        continue;
+      }
+      const r = input.getBoundingClientRect();
+      badge.style.display = 'block';
+      badge.style.top = `${r.top + (r.height - 20) / 2}px`;
+      badge.style.left = `${r.right - 28}px`;
+    }
+  }
+
   function attachInputBadges() {
     if (!document.getElementById('encry-ext-styles')) {
       const style = document.createElement('style');
@@ -138,6 +185,8 @@
       style.textContent = `@keyframes encryFadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }`;
       document.head.appendChild(style);
     }
+
+    syncAllBadgePositions();
 
     document.querySelectorAll('input').forEach((input) => {
       if (input.dataset.encryAttached || !isEmailOrLoginInput(input)) return;
@@ -158,20 +207,8 @@
         transition: transform 0.15s ease;
       `;
 
-      const positionBadge = () => {
-        if (!document.body.contains(input) || input.offsetParent === null) {
-          badge.style.display = 'none';
-          return;
-        }
-        const r = input.getBoundingClientRect();
-        badge.style.display = 'block';
-        badge.style.top = `${r.top + (r.height - 20) / 2}px`;
-        badge.style.left = `${r.right - 28}px`;
-      };
-
-      positionBadge();
-      window.addEventListener('scroll', positionBadge, { passive: true });
-      window.addEventListener('resize', positionBadge, { passive: true });
+      badgeRefs.push({ input, badge });
+      syncAllBadgePositions();
 
       badge.addEventListener('mouseenter', () => {
         badge.style.transform = 'scale(1.1)';
@@ -193,6 +230,9 @@
       document.documentElement.appendChild(badge);
     });
   }
+
+  window.addEventListener('scroll', syncAllBadgePositions, { passive: true, capture: true });
+  window.addEventListener('resize', syncAllBadgePositions, { passive: true });
 
   function findIdentifierValue(container, passwordInput) {
     const scope = container || document;
