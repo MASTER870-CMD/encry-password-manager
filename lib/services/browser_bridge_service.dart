@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/vault_item.dart';
+import 'secure_memory.dart';
 
 typedef SaveCredentialCallback = Future<void> Function({
   required String serviceName,
@@ -30,13 +31,20 @@ class BrowserBridgeService {
   Future<String> getOrCreatePersistentToken() async {
     if (_sessionToken != null) return _sessionToken!;
     final prefs = await SharedPreferences.getInstance();
-    var saved = prefs.getString(_tokenPrefsKey);
-    if (saved == null || saved.length < 16) {
-      saved = _generateToken();
-      await prefs.setString(_tokenPrefsKey, saved);
+    var raw = prefs.getString(_tokenPrefsKey);
+    String token = '';
+    if (raw != null && raw.isNotEmpty) {
+      token = raw.startsWith('dpapi:') ? WindowsDpapi.unprotectString(raw) : raw;
     }
-    _sessionToken = saved;
-    return saved;
+    if (token.length < 16) {
+      token = _generateToken();
+      await prefs.setString(_tokenPrefsKey, WindowsDpapi.protectString(token));
+    } else if (raw != null && !raw.startsWith('dpapi:')) {
+      // Upgrade legacy plaintext token to Windows DPAPI protected storage.
+      await prefs.setString(_tokenPrefsKey, WindowsDpapi.protectString(token));
+    }
+    _sessionToken = token;
+    return token;
   }
 
   String _generateToken() {

@@ -103,7 +103,7 @@ class VaultStorageService {
     return Vault.fromJson(jsonMap);
   }
 
-  /// Atomically writes a v2 encrypted vault (write-to-temp + flush + rename).
+  /// Atomically writes a v3 Argon2id + AES-256-GCM encrypted vault (write-to-temp + flush + rename).
   static Future<void> saveVaultV2(
     Vault vault,
     String path,
@@ -111,7 +111,7 @@ class VaultStorageService {
     Uint8List salt,
   ) async {
     final jsonString = jsonEncode(vault.toJson());
-    final payload = CryptoService.encryptVaultV2WithKey(jsonString, key, salt);
+    final payload = CryptoService.encryptVaultV3WithKey(jsonString, key, salt);
     await _atomicWriteString(path, payload);
   }
 

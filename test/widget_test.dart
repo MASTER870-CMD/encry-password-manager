@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,7 @@ import 'package:encry_password_manager/providers/vault_provider.dart';
 import 'package:encry_password_manager/services/crypto_service.dart';
 import 'package:encry_password_manager/services/password_generator_service.dart';
 import 'package:encry_password_manager/services/secure_assets.dart';
+import 'package:encry_password_manager/services/secure_memory.dart';
 import 'package:encry_password_manager/widgets/error_screen.dart';
 
 void main() {
@@ -100,7 +102,7 @@ void main() {
 
     final decrypted = await CryptoService.decryptVaultAuto(encrypted, password);
     expect(decrypted.plaintext, payload);
-    expect(decrypted.wasLegacy, isFalse);
+    expect(decrypted.wasLegacy, isTrue);
 
     // Wrong password must fail
     await expectLater(
@@ -150,5 +152,59 @@ void main() {
   test('SecureAssets decrypts embedded logo and alarm bytes cleanly', () {
     expect(SecureAssets.logoBytes.length, greaterThan(1000));
     expect(SecureAssets.alarmBytes.length, greaterThan(1000));
+  });
+
+  test('CryptoService v3 Argon2id + AES-GCM round-trip, tamper detection, and v2 migration', () async {
+    const sampleJson = '{"name":"ArgonVault","items":[]}';
+    const password = 'MyArgon2idPassword!';
+
+    final v3Payload = await CryptoService.encryptVaultV3(
+      sampleJson,
+      password,
+      memoryKiB: 4096,
+      iterations: 2,
+      lanes: 2,
+    );
+    final decoded = jsonDecode(v3Payload) as Map<String, dynamic>;
+    expect(decoded['v'], 3);
+    expect(decoded['kdf'], 'argon2id');
+
+    final opened = await CryptoService.decryptVaultAuto(v3Payload, password);
+    expect(opened.plaintext, sampleJson);
+    expect(opened.wasLegacy, false);
+
+    // Wrong password must throw
+    expect(
+      () => CryptoService.decryptVaultAuto(v3Payload, 'WrongPassword'),
+      throwsException,
+    );
+
+    // Tampered ciphertext must fail GCM authentication
+    decoded['ct'] = 'AAAA${decoded['ct']}';
+    expect(
+      () => CryptoService.decryptVaultAuto(jsonEncode(decoded), password),
+      throwsException,
+    );
+
+    // v2 PBKDF2 payload should decrypt and flag wasLegacy=true for auto-upgrade to v3
+    final v2Payload = await CryptoService.encryptVaultV2(sampleJson, password, iterations: 1000);
+    final migrated = await CryptoService.decryptVaultAuto(v2Payload, password);
+    expect(migrated.plaintext, sampleJson);
+    expect(migrated.wasLegacy, true);
+  });
+
+  test('SecureMemoryBuffer and WindowsDpapi protect and wipe secrets cleanly', () {
+    final secret = Uint8List.fromList(utf8.encode('super-secret-32-byte-master-key!'));
+    final buf = SecureMemoryBuffer.fromBytes(secret);
+    expect(buf.toBytes(), secret);
+    buf.dispose();
+    expect(buf.isDisposed, true);
+    expect(buf.toBytes(), isEmpty);
+
+    const token = 'AbCdEfGh12345678IjKlMnOp';
+    final protectedToken = WindowsDpapi.protectString(token);
+    expect(protectedToken.startsWith('dpapi:'), true);
+    expect(protectedToken.contains(token), false);
+    expect(WindowsDpapi.unprotectString(protectedToken), token);
   });
 }

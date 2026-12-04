@@ -4,6 +4,7 @@ import 'package:encrypt/encrypt.dart' as encrypt;
 import '../models/vault.dart';
 import '../models/vault_item.dart';
 import '../services/crypto_service.dart';
+import '../services/secure_memory.dart';
 import '../services/vault_storage_service.dart';
 
 class VaultState {
@@ -33,6 +34,15 @@ class VaultNotifier extends StateNotifier<VaultState> {
   VaultNotifier() : super(VaultState());
 
   static const int trashRetentionDays = 30;
+  SecureMemoryBuffer? _lockedKeyBuffer;
+  SecureMemoryBuffer? _lockedSaltBuffer;
+
+  void _lockActiveKeyInNativeMemory(encrypt.Key key, Uint8List salt) {
+    _lockedKeyBuffer?.dispose();
+    _lockedSaltBuffer?.dispose();
+    _lockedKeyBuffer = SecureMemoryBuffer.fromBytes(key.bytes);
+    _lockedSaltBuffer = SecureMemoryBuffer.fromBytes(salt);
+  }
 
   List<VaultItem> _purgeExpiredTrash(List<VaultItem> items) {
     final now = DateTime.now();
@@ -53,6 +63,7 @@ class VaultNotifier extends StateNotifier<VaultState> {
       await VaultStorageService.saveVaultV2(vault, path, opened.key, opened.salt);
     }
 
+    _lockActiveKeyInNativeMemory(opened.key, opened.salt);
     state = VaultState(
       vault: vault,
       filePath: path,
@@ -63,9 +74,10 @@ class VaultNotifier extends StateNotifier<VaultState> {
 
   Future<void> createVaultWithPassword(String path, String name, String masterPassword) async {
     final salt = CryptoService.generateSalt(16);
-    final key = await CryptoService.deriveKeyPbkdf2(masterPassword, salt);
+    final key = await CryptoService.deriveKeyArgon2id(masterPassword, salt);
     final vault = Vault(name: name, items: []);
     await VaultStorageService.saveVaultV2(vault, path, key, salt);
+    _lockActiveKeyInNativeMemory(key, salt);
     state = VaultState(
       vault: vault,
       filePath: path,
@@ -156,7 +168,7 @@ class VaultNotifier extends StateNotifier<VaultState> {
   }
 
   /// Verifies the current master password against the vault on disk, then
-  /// re-encrypts with a fresh random salt + PBKDF2 key for [newPassword].
+  /// re-encrypts with a fresh random salt + Argon2id key for [newPassword].
   Future<void> changeMasterPassword(String currentPassword, String newPassword) async {
     if (state.vault == null || state.filePath == null) {
       throw Exception('No active vault.');
@@ -165,20 +177,25 @@ class VaultNotifier extends StateNotifier<VaultState> {
     await VaultStorageService.openVaultWithPassword(state.filePath!, currentPassword);
 
     final newSalt = CryptoService.generateSalt(16);
-    final newKey = await CryptoService.deriveKeyPbkdf2(newPassword, newSalt);
+    final newKey = await CryptoService.deriveKeyArgon2id(newPassword, newSalt);
     await VaultStorageService.saveVaultV2(state.vault!, state.filePath!, newKey, newSalt);
+    _lockActiveKeyInNativeMemory(newKey, newSalt);
 
     state = state.copyWith(masterKey: newKey, salt: newSalt);
   }
 
   void lockVault() {
-    // Zero-fill key & salt byte buffers before releasing state.
+    // Zero-fill key & salt byte buffers and wipe native VirtualLock'd RAM.
     try {
       state.masterKey?.bytes.fillRange(0, state.masterKey!.bytes.length, 0);
       state.salt?.fillRange(0, state.salt!.length, 0);
     } catch (_) {
       // Ignore if buffer is unmodifiable.
     }
+    _lockedKeyBuffer?.dispose();
+    _lockedSaltBuffer?.dispose();
+    _lockedKeyBuffer = null;
+    _lockedSaltBuffer = null;
     state = VaultState();
   }
 }

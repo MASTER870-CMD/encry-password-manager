@@ -38,15 +38,16 @@ async function refreshStatus() {
   });
 }
 
-// Remove any legacy plaintext token from disk; keep token in RAM-only session storage.
+// Remove any legacy plaintext token from disk; pairing is wrapped by non-extractable WebCrypto key.
 chrome.storage.local.remove(['encryToken']);
 Promise.all([
-  chrome.storage.session.get(['encryToken']),
+  new Promise((resolve) =>
+    chrome.runtime.sendMessage({ type: 'GET_PAIRED_STATE' }, (r) => resolve(r || { hasToken: false }))
+  ),
   chrome.storage.local.get(['encryAutoDetect', 'encryPairedOnce'])
-]).then(([sess, local]) => {
-  if (sess.encryToken) tokenInput.value = sess.encryToken;
+]).then(([paired, local]) => {
   autoDetectCheckbox.checked = local.encryAutoDetect !== false;
-  updatePairVisibility(Boolean(local.encryPairedOnce && sess.encryToken));
+  updatePairVisibility(Boolean(local.encryPairedOnce && paired.hasToken));
   refreshStatus();
 });
 
@@ -57,9 +58,11 @@ rePairBtn.addEventListener('click', () => {
 
 saveBtn.addEventListener('click', async () => {
   forceShowPair = false;
-  await chrome.storage.session.set({ encryToken: tokenInput.value.trim() });
   await chrome.storage.local.set({ encryPairedOnce: false });
-  refreshStatus();
+  chrome.runtime.sendMessage({ type: 'SET_TOKEN', token: tokenInput.value.trim() }, () => {
+    tokenInput.value = '';
+    refreshStatus();
+  });
 });
 
 autoDetectCheckbox.addEventListener('change', async () => {

@@ -34,12 +34,120 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       .catch((err) => sendResponse({ ok: false, error: err.message }));
     return true;
   }
+
+  if (message.type === 'SET_TOKEN') {
+    saveToken(message.token)
+      .then(() => checkStatus())
+      .then((res) => sendResponse(res))
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (message.type === 'GET_PAIRED_STATE') {
+    getToken()
+      .then((token) => sendResponse({ hasToken: Boolean(token) }))
+      .catch(() => sendResponse({ hasToken: false }));
+    return true;
+  }
 });
 
+function openKeyDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('encryKeyStore', 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('keys')) {
+        db.createObjectStore('keys');
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function getOrCreateDeviceKey() {
+  const db = await openKeyDb();
+  const existing = await new Promise((resolve, reject) => {
+    const tx = db.transaction('keys', 'readonly');
+    const req = tx.objectStore('keys').get('deviceWrapKey');
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+  if (existing) {
+    db.close();
+    return existing;
+  }
+
+  // Non-extractable AES-256-GCM key: raw bytes can never be exported by JS/DevTools.
+  const newKey = await crypto.subtle.generateKey(
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction('keys', 'readwrite');
+    tx.objectStore('keys').put(newKey, 'deviceWrapKey');
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+  return newKey;
+}
+
+async function saveToken(rawToken) {
+  const token = (rawToken || '').trim();
+  await chrome.storage.local.remove(['encryToken']);
+  if (!token) {
+    await chrome.storage.session.remove(['encryToken']);
+    await chrome.storage.local.remove(['encryWrappedToken']);
+    await chrome.storage.local.set({ encryPairedOnce: false });
+    return;
+  }
+
+  const deviceKey = await getOrCreateDeviceKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv },
+    deviceKey,
+    new TextEncoder().encode(token)
+  );
+  await chrome.storage.session.set({ encryToken: token });
+  await chrome.storage.local.set({
+    encryWrappedToken: {
+      v: 1,
+      iv: Array.from(iv),
+      ct: Array.from(new Uint8Array(ct))
+    }
+  });
+}
+
 async function getToken() {
-  // Zero-Trust: pairing token lives only in RAM (chrome.storage.session), never on disk.
   const { encryToken } = await chrome.storage.session.get(['encryToken']);
-  return (encryToken || '').trim();
+  if (encryToken && encryToken.trim()) {
+    return encryToken.trim();
+  }
+
+  // After browser restart, unwrap the persistent AES-256-GCM token using the non-extractable key.
+  const { encryWrappedToken } = await chrome.storage.local.get(['encryWrappedToken']);
+  if (!encryWrappedToken || !encryWrappedToken.iv || !encryWrappedToken.ct) {
+    return '';
+  }
+
+  try {
+    const deviceKey = await getOrCreateDeviceKey();
+    const pt = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: new Uint8Array(encryWrappedToken.iv) },
+      deviceKey,
+      new Uint8Array(encryWrappedToken.ct)
+    );
+    const token = new TextDecoder().decode(pt).trim();
+    if (token) {
+      await chrome.storage.session.set({ encryToken: token });
+    }
+    return token;
+  } catch {
+    return '';
+  }
 }
 
 async function deriveWebCryptoKey(token, saltBytes) {

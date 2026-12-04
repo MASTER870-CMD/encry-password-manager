@@ -407,7 +407,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           EncryToast.show(
             context,
             title: 'Master password updated',
-            subtitle: 'Vault re-encrypted with a new PBKDF2 salt & AES-256-GCM key',
+            subtitle: 'Vault re-encrypted with Argon2id (64 MiB) & AES-256-GCM',
           );
         }
       } catch (e) {
@@ -455,7 +455,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               _statusRow('Vault Name', vault.name),
               _statusRow('Developer', 'Shashank Gowda NB'),
               _statusRow('Encryption', 'AES-256-GCM (Authenticated)'),
-              _statusRow('Key Derivation', 'PBKDF2-HMAC-SHA256 (600k)'),
+              _statusRow('Key Derivation', 'Argon2id (64 MiB, 3 iter, 4 lanes)'),
               _statusRow('Clipboard Auto-Clear', '25 seconds'),
               _statusRow('Inactivity Auto-Lock', '5 minutes'),
               _statusRow('Stored Items', '${vault.items.length} ($favCount favorites)'),
