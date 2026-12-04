@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ENCRY Password Manager — Offline-First AES-256-GCM Vault</title>
+  <meta name="description" content="ENCRY Password Manager by Shashank Gowda NB. Offline-first encrypted password manager for Windows & macOS with AES-256-GCM, PBKDF2-HMAC-SHA256 (310k rounds), HMAC-SHA512 password generator, and intruder lockout siren." />
+  <meta name="keywords" content="ENCRY, password manager, AES-256-GCM, PBKDF2, offline password manager, Windows, macOS, Shashank Gowda NB, cybersecurity" />
+  <meta name="author" content="Shashank Gowda NB" />
+  <meta property="og:title" content="ENCRY Password Manager — Offline-First Encrypted Vault" />
+  <meta property="og:description" content="Zero cloud. Zero subscriptions. Military-grade AES-256-GCM & PBKDF2-HMAC-SHA256 local vault for Windows & macOS." />
+  <meta property="og:image" content="assets/images/app_logo.png" />
+  <link rel="icon" type="image/png" href="assets/images/app_logo.png" />
+  <link rel="stylesheet" href="website.css" />
+</head>
+<body>
+  <!-- Smooth Page Loader -->
+  <div id="preloader" class="preloader">
+    <div class="preloader-inner">
+      <img src="assets/images/app_logo.png" alt="ENCRY Logo" class="preloader-logo" />
+      <div class="preloader-bar"><span></span></div>
+    </div>
+  </div>
+
+  <!-- Navigation -->
+  <header class="navbar" id="navbar">
+    <div class="container nav-inner">
+      <a href="#top" class="brand">
+        <img src="assets/images/app_logo.png" alt="ENCRY" class="brand-logo" />
+        <div class="brand-text">
+          <span class="brand-name">ENCRY</span>
+          <span class="brand-sub">ENTERPRISE VAULT</span>
+        </div>
+      </a>
+
+      <nav class="nav-links" id="navLinks">
+        <a href="#features">Features</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#guide">How to Use</a>
+        <a href="#generator-demo">Entropy Lab</a>
+        <a href="#licensing">Licensing</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="https://github.com/MASTER870-CMD/encry-password-manager" target="_blank" rel="noopener" class="btn btn-ghost">GitHub</a>
+        <a href="#download" class="btn btn-gold">Download</a>
+        <button class="hamburger" id="hamburger" aria-label="Toggle Menu">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="hero-glow"></div>
+      <div class="container hero-grid">
+        <div class="hero-content reveal">
+          <div class="pill-badge">
+            <span class="dot"></span>
+            <span>AES-256-GCM · PBKDF2 310k · 100% Offline</span>
+          </div>
+          <h1>Your Passwords.<br /><span class="gradient-text">Encrypted. Offline. Yours.</span></h1>
+          <p class="hero-desc">
+            <strong>ENCRY Password Manager</strong> stores every credential inside a single portable
+            <code>.encry</code> file on your own device—with authenticated <strong>AES-256-GCM</strong> encryption,
+            <strong>PBKDF2-HMAC-SHA256</strong> key derivation, offline icon caching, and an active intruder lockout alarm.
+          </p>
+
+          <div class="hero-cta" id="download">
+            <a href="https://github.com/MASTER870-CMD/encry-password-manager/releases/latest" target="_blank" rel="noopener" class="btn btn-gold btn-lg">
+              <span>Download Windows Installer (.exe)</span>
+            </a>
+            <a href="https://github.com/MASTER870-CMD/encry-password-manager/actions/workflows/build-macos.yml" target="_blank" rel="noopener" class="btn btn-outline btn-lg">
+              <span>Download macOS (.dmg)</span>
+            </a>
+          </div>
+
+          <div class="hero-stats">
+            <div class="stat">
+              <strong>256-bit</strong>
+              <span>AES-GCM Cipher</span>
+            </div>
+            <div class="stat">
+              <strong>310,000</strong>
+              <span>PBKDF2 Rounds</span>
+            </div>
+            <div class="stat">
+              <strong>0</strong>
+              <span>Cloud Servers</span>
+            </div>
+            <div class="stat">
+              <strong>25s</strong>
+              <span>Clipboard Auto-Clear</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive App Screenshot Showcase -->
+        <div class="hero-showcase reveal">
+          <div class="showcase-frame">
+            <div class="showcase-topbar">
+              <div class="dots"><i></i><i></i><i></i></div>
+              <span id="showcaseCaption">Vault Dashboard — Offline Icons &amp; A–Z Sorting</span>
+            </div>
+            <div class="showcase-viewport">
+              <img id="showcaseImage" src="docs/screenshots/dashboard.png" alt="ENCRY Vault Dashboard" loading="eager" />
+            </div>
+            <div class="showcase-tabs" role="tablist">
+              <button class="tab-btn active" data-img="docs/screenshots/dashboard.png" data-caption="Vault Dashboard — Offline Icons & A–Z Sorting">Dashboard</button>
+              <button class="tab-btn" data-img="docs/screenshots/unlock.png" data-caption="Unlock Screen — PBKDF2-HMAC-SHA256 Verification">Unlock</button>
+              <button class="tab-btn" data-img="docs/screenshots/security_audit.png" data-caption="Security Audit — Weak & Reused Password Scanner">Audit</button>
+              <button class="tab-btn" data-img="docs/screenshots/security_status.png" data-caption="Vault Security Status — Live Crypto Telemetry">Status</button>
+              <button class="tab-btn" data-img="docs/screenshots/settings.png" data-caption="Settings — Key Rotation & Desktop Shortcut">Settings</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- A-to-Z Features -->
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">A-TO-Z CAPABILITIES</span>
+          <h2>Engineered for Zero-Trust Local Privacy</h2>
+          <p>Every layer—from key derivation to clipboard hygiene—is designed to protect your vault even if your device or file is targeted.</p>
+        </div>
+
+        <div class="cards-grid">
+          <article class="card reveal">
+            <div class="card-icon">🔐</div>
+            <h3>AES-256-GCM Authenticated Encryption</h3>
+            <p>Encrypts your entire vault JSON with a 96-bit random IV per save and verifies the GCM authentication tag to block file tampering.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card-icon">🧂</div>
+            <h3>PBKDF2-HMAC-SHA256 (310k)</h3>
+            <p>Derives a unique 256-bit key in a background Dart <code>Isolate</code> using 310,000 iterations and a fresh 16-byte random salt per vault.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card-icon">⚡</div>
+            <h3>HMAC-SHA512 Password Generator</h3>
+            <p>Combines OS <code>Random.secure()</code> with HMAC-SHA512 whitening, unbiased rejection sampling, and Fisher-Yates shuffling up to 64 chars.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card-icon">🚨</div>
+            <h3>Intruder Lockout &amp; Siren Alarm</h3>
+            <p>3+ wrong master passwords trigger an exponential lockout screen and auto-unmute system audio to 100% to blast the built-in siren.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card-icon">🖼️</div>
+            <h3>100% Offline Cached Icons</h3>
+            <p>Service favicons are fetched once when online and stored Base64-encoded inside your encrypted <code>.encry</code> file for full offline use.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card-icon">🛡️</div>
+            <h3>Clipboard &amp; Memory Hygiene</h3>
+            <p>Copied passwords auto-clear from the clipboard in 25 seconds, and inactive sessions auto-lock after 5 minutes.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card-icon">💾</div>
+            <h3>Atomic Vault Saves</h3>
+            <p>Writes to a temporary <code>.tmp</code> file with flush before replacing the target <code>.encry</code> file—preventing corruption on power loss.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card-icon">🌐</div>
+            <h3>Browser Extension Bridge (v2)</h3>
+            <p>Includes a Chrome/Edge/Brave Manifest V3 extension paired via an authenticated loopback token (<code>127.0.0.1:47892</code>).</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- System Architecture & Design -->
+    <section id="architecture" class="section section-dark">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">SYSTEM ARCHITECTURE &amp; DESIGN</span>
+          <h2>How ENCRY Protects Every Byte</h2>
+          <p>A clean layered architecture separating UI state, cryptographic isolates, atomic storage, and native OS bridges.</p>
+        </div>
+
+        <!-- Visual Pipeline Diagram -->
+        <div class="arch-flow reveal">
+          <div class="arch-node">
+            <span class="step">01</span>
+            <h4>Master Password</h4>
+            <p>Entered at unlock; never stored on disk</p>
+          </div>
+          <div class="arch-arrow">→</div>
+          <div class="arch-node">
+            <span class="step">02</span>
+            <h4>Isolate KDF</h4>
+            <p>PBKDF2-HMAC-SHA256<br />310,000 rounds + 16B salt</p>
+          </div>
+          <div class="arch-arrow">→</div>
+          <div class="arch-node">
+            <span class="step">03</span>
+            <h4>AES-256-GCM</h4>
+            <p>96-bit random IV +<br />Auth Tag verification</p>
+          </div>
+          <div class="arch-arrow">→</div>
+          <div class="arch-node">
+            <span class="step">04</span>
+            <h4>Atomic Disk I/O</h4>
+            <p><code>.encry.tmp</code> → flush →<br />atomic rename</p>
+          </div>
+        </div>
+
+        <!-- Two-Column Schema & Stack -->
+        <div class="arch-split">
+          <div class="arch-panel reveal">
+            <h3>Encrypted <code>.encry</code> v2 Envelope</h3>
+            <p class="panel-note">Every saved vault is a self-contained JSON envelope stored safely in <code>Documents\ENCRY Vaults</code>. Legacy v1 vaults automatically upgrade on unlock.</p>
+            <pre><code>{
+  "v": 2,
+  "kdf": "pbkdf2-hmac-sha256",
+  "iterations": 310000,
+  "salt": "&lt;base64 16-byte random salt&gt;",
+  "iv": "&lt;base64 12-byte random IV&gt;",
+  "ct": "&lt;base64 AES-256-GCM ciphertext + 16B tag&gt;"
+}</code></pre>
+          </div>
+
+          <div class="arch-panel reveal">
+            <h3>Layered Module Breakdown</h3>
+            <ul class="layer-list">
+              <li><strong>Presentation Layer</strong><span>Flutter Desktop UI, Riverpod state, responsive Desktop/Tablet/Mobile layouts, friendly crash boundary (<code>EncryErrorScreen</code>).</span></li>
+              <li><strong>Cryptography Service</strong><span><code>CryptoService</code> (PBKDF2 in background <code>Isolate</code>, AES-256-GCM, v1→v2 auto-migration) &amp; <code>PasswordGeneratorService</code>.</span></li>
+              <li><strong>Storage &amp; Hygiene</strong><span><code>VaultStorageService</code> (atomic writes), <code>ClipboardService</code> (25s auto-wipe), <code>FaviconService</code> (offline vault cache).</span></li>
+              <li><strong>OS Integration</strong><span>Win32 maximized runner + Core Audio unmute/siren, macOS App Sandbox entitlements + <code>afplay</code>, Inno Setup 6 &amp; GitHub Actions DMG.</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Password Entropy Lab -->
+    <section id="generator-demo" class="section">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">INTERACTIVE DEMO</span>
+          <h2>Test Password Entropy Live</h2>
+          <p>Preview how ENCRY's password generator calculates cryptographic strength in bits using <code>window.crypto.getRandomValues</code>.</p>
+        </div>
+
+        <div class="lab-card reveal">
+          <div class="lab-output-row">
+            <code id="labPassword">Generating...</code>
+            <button id="labRegen" class="btn btn-outline">Regenerate</button>
+            <button id="labCopy" class="btn btn-gold">Copy</button>
+          </div>
+          <div class="lab-meter">
+            <span id="labBadge" class="entropy-badge">Unbreakable</span>
+          </div>
+          <div class="lab-controls">
+            <div class="slider-wrap">
+              <label for="labLength">Length: <strong id="labLengthVal">20</strong> chars</label>
+              <input type="range" id="labLength" min="8" max="64" value="20" />
+            </div>
+            <div class="checks-wrap">
+              <label><input type="checkbox" id="chkUpper" checked /> Uppercase (A–Z)</label>
+              <label><input type="checkbox" id="chkLower" checked /> Lowercase (a–z)</label>
+              <label><input type="checkbox" id="chkNum" checked /> Numbers (0–9)</label>
+              <label><input type="checkbox" id="chkSym" checked /> Symbols (!@#$)</label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How to Use Guide -->
+    <section id="guide" class="section section-dark">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">STEP-BY-STEP GUIDE</span>
+          <h2>How to Install &amp; Use ENCRY</h2>
+        </div>
+
+        <div class="guide-tabs reveal">
+          <button class="guide-tab active" data-guide="windows">Windows</button>
+          <button class="guide-tab" data-guide="macos">macOS</button>
+          <button class="guide-tab" data-guide="vaults">Managing Vaults</button>
+          <button class="guide-tab" data-guide="extension">Browser Extension</button>
+        </div>
+
+        <div class="guide-panels reveal">
+          <div class="guide-panel active" id="guide-windows">
+            <ol>
+              <li>Download <code>ENCRY_Password_Manager_Setup.exe</code> from <a href="https://github.com/MASTER870-CMD/encry-password-manager/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>.</li>
+              <li>If Windows SmartScreen appears, click <strong>More info → Run anyway</strong>.</li>
+              <li>Choose your install path (default: <code>Program Files\ENCRY Password Manager</code>) and keep <strong>Create a desktop shortcut</strong> checked.</li>
+              <li>Launch ENCRY—it opens maximized automatically. Your encrypted <code>.encry</code> vaults are stored safely in <code>Documents\ENCRY Vaults</code>.</li>
+            </ol>
+          </div>
+          <div class="guide-panel" id="guide-macos">
+            <ol>
+              <li>Open <a href="https://github.com/MASTER870-CMD/encry-password-manager/actions/workflows/build-macos.yml" target="_blank" rel="noopener">GitHub Actions → Build macOS DMG</a> and download the <code>ENCRY_Password_Manager_macOS</code> artifact.</li>
+              <li>Unzip it and open <code>ENCRY_Password_Manager_macOS.dmg</code>, then drag <strong>ENCRY Password Manager</strong> to <strong>Applications</strong>.</li>
+              <li>On first launch, right-click the app → <strong>Open</strong> (or allow in <strong>System Settings → Privacy &amp; Security</strong>).</li>
+            </ol>
+          </div>
+          <div class="guide-panel" id="guide-vaults">
+            <ol>
+              <li>Click <strong>Create New Vault</strong>, choose a Vault Name and a strong Master Password.</li>
+              <li>Use <strong>+ New Item</strong> to save Service Name, Domain, Email/Username, optional Phone Number, Password, and Description/Notes.</li>
+              <li>Star important items for <strong>Favorites</strong>, sort <strong>A–Z / Z–A / Recent</strong>, and run <strong>Security Audit</strong> to find weak or reused passwords.</li>
+              <li>Rotate your master password anytime in <strong>Settings → Change Master Password</strong>.</li>
+            </ol>
+          </div>
+          <div class="guide-panel" id="guide-extension">
+            <ol>
+              <li>Open Chrome, Edge, or Brave and navigate to <code>chrome://extensions</code>.</li>
+              <li>Enable <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and select the <code>browser_extension/</code> folder.</li>
+              <li>In ENCRY, open <strong>Settings → Copy Browser Extension Token</strong> and paste it into the extension popup.</li>
+              <li>When you sign up or log in on any website, click <strong>Save</strong> on the ENCRY prompt to save directly into your vault.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Licensing -->
+    <section id="licensing" class="section">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">LICENSING</span>
+          <h2>Free for Individuals. Licensed for Companies.</h2>
+        </div>
+
+        <div class="pricing-grid">
+          <div class="price-card reveal">
+            <span class="tier">PERSONAL &amp; EDUCATIONAL</span>
+            <h3>Free Forever</h3>
+            <p>Full access to ENCRY Password Manager for individuals, students, and personal vaults.</p>
+            <ul>
+              <li>✓ Unlimited encrypted <code>.encry</code> vaults</li>
+              <li>✓ Windows &amp; macOS builds</li>
+              <li>✓ Full offline use &amp; source inspection</li>
+            </ul>
+            <a href="#download" class="btn btn-outline">Download Free</a>
+          </div>
+
+          <div class="price-card price-card-gold reveal">
+            <span class="tier">COMMERCIAL &amp; ENTERPRISE</span>
+            <h3>Paid License</h3>
+            <p>Required for any company, corporation, government, or commercial redistribution.</p>
+            <ul>
+              <li>✓ Internal company &amp; team deployment</li>
+              <li>✓ Commercial product integration rights</li>
+              <li>✓ Direct licensing from <strong>Shashank Gowda NB</strong></li>
+            </ul>
+            <a href="https://github.com/MASTER870-CMD/encry-password-manager" target="_blank" rel="noopener" class="btn btn-gold">Contact for Commercial License</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="section section-dark">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">FAQ</span>
+          <h2>Frequently Asked Questions</h2>
+        </div>
+
+        <div class="faq-list reveal">
+          <details class="faq-item" open>
+            <summary>What happens if I forget my Master Password?</summary>
+            <p>ENCRY uses AES-256-GCM and PBKDF2-HMAC-SHA256 with zero backdoors and never stores your master password. Without the exact master password, a vault cannot be decrypted.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Will uninstalling ENCRY delete my saved passwords?</summary>
+            <p>No. Your encrypted <code>.encry</code> vaults are stored separately in <code>Documents\ENCRY Vaults</code> (never inside <code>Program Files</code>), and the uninstaller explicitly preserves them.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Does ENCRY work without internet?</summary>
+            <p>Yes—100%. Encryption, decryption, password generation, security audit, and even cached service icons all work completely offline.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Why does Windows SmartScreen or UAC show Unknown Publisher?</summary>
+            <p>Independent software without a paid Certificate Authority code-signing certificate triggers SmartScreen on Windows. You can verify the full source code on GitHub and click <strong>More info → Run anyway</strong>.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-left">
+        <img src="assets/images/app_logo.png" alt="ENCRY" class="footer-logo" />
+        <div>
+          <strong>ENCRY Password Manager</strong>
+          <p>Copyright © 2026 Shashank Gowda NB. All rights reserved.</p>
+        </div>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/MASTER870-CMD/encry-password-manager" target="_blank" rel="noopener">GitHub Repo</a>
+        <a href="https://github.com/MASTER870-CMD/encry-password-manager/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/MASTER870-CMD/encry-password-manager/blob/main/LICENSE" target="_blank" rel="noopener">License</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="webToast" class="web-toast" role="status" aria-live="polite"></div>
+
+  <script src="website.js"></script>
+</body>
+</html>
