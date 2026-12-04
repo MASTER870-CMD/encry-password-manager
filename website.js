@@ -1,65 +1,48 @@
-window.addEventListener('load', () => {
-  const preloader = document.getElementById('preloader');
-  if (preloader) {
-    setTimeout(() => preloader.classList.add('hidden'), 260);
-  }
+// Mobile menu
+const menuBtn = document.getElementById('menuBtn');
+const navMenu = document.getElementById('navMenu');
+if (menuBtn && navMenu) {
+  menuBtn.addEventListener('click', () => navMenu.classList.toggle('open'));
+}
+
+// Screenshot switcher
+const shotImg = document.getElementById('shotImg');
+const shotTitle = document.getElementById('shotTitle');
+document.querySelectorAll('.shot-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.shot-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    shotImg.style.opacity = '0.3';
+    setTimeout(() => {
+      shotImg.src = btn.dataset.img;
+      shotTitle.textContent = btn.dataset.title;
+      shotImg.style.opacity = '1';
+    }, 120);
+  });
 });
 
-// Mobile Navigation Toggle
-const hamburger = document.getElementById('hamburger');
-const navLinks = document.getElementById('navLinks');
-if (hamburger && navLinks) {
-  hamburger.addEventListener('click', () => navLinks.classList.toggle('open'));
-  navLinks.querySelectorAll('a').forEach((link) => {
-    link.addEventListener('click', () => navLinks.classList.remove('open'));
+// Hub tabs (zero deep scrolling)
+function activateTab(tabName) {
+  document.querySelectorAll('.hub-tab').forEach((t) => {
+    t.classList.toggle('active', t.dataset.tab === tabName);
+  });
+  document.querySelectorAll('.hub-panel').forEach((p) => {
+    p.classList.toggle('active', p.id === `tab-${tabName}`);
   });
 }
 
-// Scroll Reveal Animations
-const observer = new IntersectionObserver(
-  (entries) => {
-    entries.forEach((entry) => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('visible');
-        observer.unobserve(entry.target);
-      }
-    });
-  },
-  { threshold: 0.12 }
-);
-document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
+document.querySelectorAll('.hub-tab').forEach((tab) => {
+  tab.addEventListener('click', () => activateTab(tab.dataset.tab));
+});
 
-// Interactive Screenshot Tabs
-const showcaseImage = document.getElementById('showcaseImage');
-const showcaseCaption = document.getElementById('showcaseCaption');
-document.querySelectorAll('.tab-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    if (showcaseImage && showcaseCaption) {
-      showcaseImage.style.opacity = '0.25';
-      setTimeout(() => {
-        showcaseImage.src = btn.dataset.img;
-        showcaseCaption.textContent = btn.dataset.caption;
-        showcaseImage.style.opacity = '1';
-      }, 140);
-    }
+document.querySelectorAll('[data-jump-tab]').forEach((link) => {
+  link.addEventListener('click', () => {
+    activateTab(link.dataset.jumpTab);
+    if (navMenu) navMenu.classList.remove('open');
   });
 });
 
-// Guide Tabs
-document.querySelectorAll('.guide-tab').forEach((tab) => {
-  tab.addEventListener('click', () => {
-    const target = tab.dataset.guide;
-    document.querySelectorAll('.guide-tab').forEach((t) => t.classList.remove('active'));
-    document.querySelectorAll('.guide-panel').forEach((p) => p.classList.remove('active'));
-    tab.classList.add('active');
-    const panel = document.getElementById(`guide-${target}`);
-    if (panel) panel.classList.add('active');
-  });
-});
-
-// Live Cryptographic Password Entropy Lab
+// Password Lab (browser-local CSPRNG)
 const labPassword = document.getElementById('labPassword');
 const labBadge = document.getElementById('labBadge');
 const labLength = document.getElementById('labLength');
@@ -78,7 +61,7 @@ function unbiasedInt(max) {
   }
 }
 
-function generateDemoPassword() {
+function generatePassword() {
   const pools = [];
   if (chkUpper.checked) pools.push('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
   if (chkLower.checked) pools.push('abcdefghijklmnopqrstuvwxyz');
@@ -106,18 +89,18 @@ function generateDemoPassword() {
   labPassword.textContent = chars.join('');
   const bits = Math.round(len * Math.log2(combined.length));
   labBadge.textContent = bits >= 110
-    ? `Unbreakable • ${bits} bits`
+    ? `Unbreakable · ${bits} bits`
     : bits >= 80
-    ? `Very Strong • ${bits} bits`
-    : `Strong • ${bits} bits`;
+    ? `Very Strong · ${bits} bits`
+    : `Strong · ${bits} bits`;
 }
 
 [labLength, chkUpper, chkLower, chkNum, chkSym].forEach((el) => {
-  if (el) el.addEventListener('input', generateDemoPassword);
+  if (el) el.addEventListener('input', generatePassword);
 });
 
 const labRegen = document.getElementById('labRegen');
-if (labRegen) labRegen.addEventListener('click', generateDemoPassword);
+if (labRegen) labRegen.addEventListener('click', generatePassword);
 
 const labCopy = document.getElementById('labCopy');
 const webToast = document.getElementById('webToast');
@@ -125,11 +108,11 @@ if (labCopy) {
   labCopy.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(labPassword.textContent);
-      webToast.textContent = 'Demo password copied to clipboard';
+      webToast.textContent = 'Copied to clipboard';
       webToast.classList.add('show');
-      setTimeout(() => webToast.classList.remove('show'), 2200);
+      setTimeout(() => webToast.classList.remove('show'), 2000);
     } catch (_) {}
   });
 }
 
-generateDemoPassword();
+generatePassword();
