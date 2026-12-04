@@ -10,6 +10,7 @@ class VaultItem {
   final String notes;
   final bool isFavorite;
   final String? iconBase64;
+  final DateTime? deletedAt;
 
   VaultItem({
     String? id,
@@ -21,7 +22,16 @@ class VaultItem {
     this.notes = '',
     this.isFavorite = false,
     this.iconBase64,
+    this.deletedAt,
   }) : id = id ?? const Uuid().v4();
+
+  bool get isDeleted => deletedAt != null;
+
+  int get daysUntilPermanentDelete {
+    if (deletedAt == null) return 30;
+    final elapsed = DateTime.now().difference(deletedAt!).inDays;
+    return (30 - elapsed).clamp(0, 30);
+  }
 
   Map<String, dynamic> toJson() {
     return {
@@ -34,6 +44,7 @@ class VaultItem {
       'notes': notes,
       'isFavorite': isFavorite,
       if (iconBase64 != null) 'iconBase64': iconBase64,
+      if (deletedAt != null) 'deletedAt': deletedAt!.toIso8601String(),
     };
   }
 
@@ -48,6 +59,7 @@ class VaultItem {
       notes: json['notes'] ?? '',
       isFavorite: json['isFavorite'] ?? false,
       iconBase64: json['iconBase64'] as String?,
+      deletedAt: json['deletedAt'] != null ? DateTime.tryParse(json['deletedAt'] as String) : null,
     );
   }
 
@@ -60,6 +72,8 @@ class VaultItem {
     String? notes,
     bool? isFavorite,
     String? iconBase64,
+    DateTime? deletedAt,
+    bool clearDeletedAt = false,
   }) {
     return VaultItem(
       id: id,
@@ -71,6 +85,7 @@ class VaultItem {
       notes: notes ?? this.notes,
       isFavorite: isFavorite ?? this.isFavorite,
       iconBase64: iconBase64 ?? this.iconBase64,
+      deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
     );
   }
 }

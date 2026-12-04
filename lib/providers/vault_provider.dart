@@ -32,10 +32,29 @@ class VaultState {
 class VaultNotifier extends StateNotifier<VaultState> {
   VaultNotifier() : super(VaultState());
 
+  static const int trashRetentionDays = 30;
+
+  List<VaultItem> _purgeExpiredTrash(List<VaultItem> items) {
+    final now = DateTime.now();
+    return items.where((item) {
+      if (item.deletedAt == null) return true;
+      return now.difference(item.deletedAt!).inDays < trashRetentionDays;
+    }).toList();
+  }
+
   Future<void> loadVaultWithPassword(String path, String masterPassword) async {
     final opened = await VaultStorageService.openVaultWithPassword(path, masterPassword);
+    final purgedItems = _purgeExpiredTrash(opened.vault.items);
+    final vault = purgedItems.length == opened.vault.items.length
+        ? opened.vault
+        : opened.vault.copyWith(items: purgedItems);
+
+    if (purgedItems.length != opened.vault.items.length) {
+      await VaultStorageService.saveVaultV2(vault, path, opened.key, opened.salt);
+    }
+
     state = VaultState(
-      vault: opened.vault,
+      vault: vault,
       filePath: path,
       masterKey: opened.key,
       salt: opened.salt,
@@ -102,7 +121,34 @@ class VaultNotifier extends StateNotifier<VaultState> {
     await _persistVault(state.vault!.copyWith(items: currentItems));
   }
 
+  /// Soft-deletes an item to Trash (30-day encrypted backup).
   Future<void> deleteItem(String id) async {
+    if (state.vault == null || state.filePath == null || state.masterKey == null) return;
+
+    final currentItems = state.vault!.items.map((item) {
+      if (item.id == id) {
+        return item.copyWith(deletedAt: DateTime.now());
+      }
+      return item;
+    }).toList();
+    await _persistVault(state.vault!.copyWith(items: _purgeExpiredTrash(currentItems)));
+  }
+
+  /// Restores a deleted item from Trash back into the active vault.
+  Future<void> restoreItem(String id) async {
+    if (state.vault == null || state.filePath == null || state.masterKey == null) return;
+
+    final currentItems = state.vault!.items.map((item) {
+      if (item.id == id) {
+        return item.copyWith(clearDeletedAt: true);
+      }
+      return item;
+    }).toList();
+    await _persistVault(state.vault!.copyWith(items: currentItems));
+  }
+
+  /// Permanently removes an item from Trash.
+  Future<void> permanentlyDeleteItem(String id) async {
     if (state.vault == null || state.filePath == null || state.masterKey == null) return;
 
     final currentItems = List<VaultItem>.from(state.vault!.items)..removeWhere((i) => i.id == id);
@@ -149,6 +195,7 @@ final filteredVaultItemsProvider = Provider<List<VaultItem>>((ref) {
   if (vaultState.vault == null) return [];
 
   var items = vaultState.vault!.items.where((item) {
+    if (item.isDeleted) return false;
     if (favoritesOnly && !item.isFavorite) return false;
     if (searchQuery.isEmpty) return true;
     return item.serviceName.toLowerCase().contains(searchQuery) ||
@@ -171,4 +218,13 @@ final filteredVaultItemsProvider = Provider<List<VaultItem>>((ref) {
   }
 
   return items;
+});
+
+final trashItemsProvider = Provider<List<VaultItem>>((ref) {
+  final vaultState = ref.watch(vaultProvider);
+  if (vaultState.vault == null) return [];
+
+  final deleted = vaultState.vault!.items.where((item) => item.isDeleted).toList();
+  deleted.sort((a, b) => (b.deletedAt ?? DateTime(0)).compareTo(a.deletedAt ?? DateTime(0)));
+  return deleted;
 });

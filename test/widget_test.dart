@@ -122,4 +122,27 @@ void main() {
     expect(v1Decrypted.plaintext, payload);
     expect(v1Decrypted.wasLegacy, isTrue);
   });
+
+  test('30-day Trash backup filters deleted items from active vault and exposes them in trashItemsProvider', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    final activeItem = VaultItem(serviceName: 'Active', domain: 'a.com', username: 'u', password: 'p1');
+    final deletedItem = VaultItem(
+      serviceName: 'Deleted',
+      domain: 'd.com',
+      username: 'u2',
+      password: 'p2',
+      deletedAt: DateTime.now().subtract(const Duration(days: 5)),
+    );
+
+    container.read(vaultProvider.notifier).state = VaultState(
+      vault: Vault(name: 'Test', items: [activeItem, deletedItem]),
+    );
+
+    expect(container.read(filteredVaultItemsProvider).map((e) => e.serviceName).toList(), ['Active']);
+    final trash = container.read(trashItemsProvider);
+    expect(trash.map((e) => e.serviceName).toList(), ['Deleted']);
+    expect(trash.first.daysUntilPermanentDelete, 25);
+  });
 }

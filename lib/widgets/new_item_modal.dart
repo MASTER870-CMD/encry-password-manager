@@ -33,6 +33,9 @@ class _NewItemModalState extends ConsumerState<NewItemModal> {
     _phoneController = TextEditingController(text: widget.existingItem?.phone ?? '');
     _passwordController = TextEditingController(text: widget.existingItem?.password ?? '');
     _notesController = TextEditingController(text: widget.existingItem?.notes ?? '');
+    _passwordController.addListener(() {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -186,16 +189,17 @@ class _NewItemModalState extends ConsumerState<NewItemModal> {
                           ),
                           onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                         ),
-                        IconButton(
-                          tooltip: 'Generate strong password',
-                          icon: const Icon(Icons.auto_fix_high_rounded, color: Color(0xFFD4AF37), size: 19),
-                          onPressed: () {
-                            setState(() {
-                              _passwordController.text = PasswordGeneratorService.generate(length: 20);
-                              _obscurePassword = false;
-                            });
-                          },
-                        ),
+                        if (!isEditing && _passwordController.text.isEmpty)
+                          IconButton(
+                            tooltip: 'Generate strong password',
+                            icon: const Icon(Icons.auto_fix_high_rounded, color: Color(0xFFD4AF37), size: 19),
+                            onPressed: () {
+                              setState(() {
+                                _passwordController.text = PasswordGeneratorService.generate(length: 20);
+                                _obscurePassword = false;
+                              });
+                            },
+                          ),
                       ],
                     ),
                   ),

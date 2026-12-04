@@ -169,6 +169,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             onTap: () => _selectSidebar(2),
           ),
           AntigravitySidebarItem(
+            icon: Icons.delete_outline_rounded,
+            title: 'Trash (30d)',
+            isSelected: _selectedSidebarIndex == 4,
+            onTap: () => _selectSidebar(4),
+          ),
+          AntigravitySidebarItem(
             icon: Icons.settings,
             title: 'Settings',
             isSelected: _selectedSidebarIndex == 3,
@@ -218,6 +224,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           _buildRailItem(Icons.list, 0, goldAccent),
           _buildRailItem(Icons.star_border, 1, goldAccent),
           _buildRailItem(Icons.security, 2, goldAccent),
+          _buildRailItem(Icons.delete_outline_rounded, 4, goldAccent),
           _buildRailItem(Icons.settings, 3, goldAccent),
           const Spacer(),
           const Divider(color: Color(0xFF2A2A2A)),
@@ -577,11 +584,132 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
+  Widget _buildTrashView(BuildContext context) {
+    final trashItems = ref.watch(trashItemsProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  Text('Trash (30-Day Backup)', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
+                  SizedBox(height: 4),
+                  Text('Deleted passwords are kept encrypted for 30 days before permanent removal.', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: trashItems.isEmpty
+              ? const Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.delete_outline_rounded, size: 48, color: Color(0xFF555555)),
+                      SizedBox(height: 12),
+                      Text('Trash is empty.', style: TextStyle(color: Colors.grey)),
+                    ],
+                  ),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.all(24),
+                  itemCount: trashItems.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
+                    final item = trashItems[index];
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF181818),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFF2A2A2A)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.history_rounded, color: Color(0xFFD4AF37), size: 22),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(item.serviceName, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 15)),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${item.username.isNotEmpty ? item.username : item.phone} · Deletes in ${item.daysUntilPermanentDelete} day(s)',
+                                  style: const TextStyle(color: Colors.grey, fontSize: 12.5),
+                                ),
+                              ],
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: () async {
+                              await ref.read(vaultProvider.notifier).restoreItem(item.id);
+                              if (context.mounted) {
+                                EncryToast.show(context, title: 'Restored', subtitle: item.serviceName);
+                              }
+                            },
+                            icon: const Icon(Icons.restore_rounded, color: Color(0xFF2ECC71), size: 18),
+                            label: const Text('Restore', style: TextStyle(color: Color(0xFF2ECC71))),
+                          ),
+                          const SizedBox(width: 8),
+                          TextButton.icon(
+                            onPressed: () async {
+                              final confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  backgroundColor: const Color(0xFF181818),
+                                  title: const Text('Delete Permanently?', style: TextStyle(color: Colors.white)),
+                                  content: Text(
+                                    'Are you sure you want to permanently delete "${item.serviceName}"? This cannot be undone.',
+                                    style: const TextStyle(color: Color(0xFFB0B0B0)),
+                                  ),
+                                  actions: [
+                                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                                    ElevatedButton(
+                                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE74C3C), foregroundColor: Colors.white),
+                                      onPressed: () => Navigator.pop(ctx, true),
+                                      child: const Text('Delete Forever'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirmed == true) {
+                                await ref.read(vaultProvider.notifier).permanentlyDeleteItem(item.id);
+                                if (context.mounted) {
+                                  EncryToast.info(context, 'Permanently deleted', subtitle: item.serviceName);
+                                }
+                              }
+                            },
+                            icon: const Icon(Icons.delete_forever_rounded, color: Color(0xFFE74C3C), size: 18),
+                            label: const Text('Delete', style: TextStyle(color: Color(0xFFE74C3C))),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildMainContent(BuildContext context, LayoutHints hints) {
     final vaultState = ref.watch(vaultProvider);
 
     if (_selectedSidebarIndex == 2) {
-      return _buildSecurityAuditView(vaultState.vault?.items ?? []);
+      final activeItems = (vaultState.vault?.items ?? []).where((i) => !i.isDeleted).toList();
+      return _buildSecurityAuditView(activeItems);
+    }
+
+    if (_selectedSidebarIndex == 4) {
+      return _buildTrashView(context);
     }
     
     if (_selectedSidebarIndex == 3) {
@@ -1035,10 +1163,44 @@ class _VaultItemCardState extends ConsumerState<_VaultItemCard> {
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
                           onPressed: () async {
+                            final confirmed = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                backgroundColor: const Color(0xFF181818),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  side: const BorderSide(color: Color(0xFF2A2A2A)),
+                                ),
+                                title: Text('Delete ${widget.item.serviceName}?', style: const TextStyle(color: Colors.white)),
+                                content: const Text(
+                                  'Are you sure you want to delete this password? It will be kept in Trash for 30 days before permanent deletion.',
+                                  style: TextStyle(color: Color(0xFFB0B0B0)),
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(ctx, false),
+                                    child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+                                  ),
+                                  ElevatedButton(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFFE74C3C),
+                                      foregroundColor: Colors.white,
+                                    ),
+                                    onPressed: () => Navigator.pop(ctx, true),
+                                    child: const Text('Delete'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirmed != true) return;
                             try {
                               await ref.read(vaultProvider.notifier).deleteItem(widget.item.id);
                               if (context.mounted) {
-                                EncryToast.info(context, 'Item deleted', subtitle: widget.item.serviceName);
+                                EncryToast.info(
+                                  context,
+                                  'Moved to Trash (30d backup)',
+                                  subtitle: widget.item.serviceName,
+                                );
                               }
                             } catch (e) {
                               if (context.mounted) {
