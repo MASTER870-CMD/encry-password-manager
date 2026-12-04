@@ -156,10 +156,12 @@ class BrowserInstallerService {
         if (!await targetDir.exists()) {
           await targetDir.create(recursive: true);
         }
-        await for (final entity in Directory(sourceDir).list(recursive: false)) {
+        await for (final entity in Directory(sourceDir).list(recursive: true)) {
           if (entity is File) {
-            final name = entity.uri.pathSegments.last;
-            await entity.copy('${targetDir.path}\\$name');
+            final rel = entity.path.substring(sourceDir.length + 1);
+            final destFile = File('${targetDir.path}\\$rel');
+            await destFile.parent.create(recursive: true);
+            await entity.copy(destFile.path);
           }
         }
         return targetDir.path;
