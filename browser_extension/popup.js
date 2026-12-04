@@ -8,8 +8,12 @@ async function refreshStatus() {
     if (resp && resp.ok && resp.unlocked) {
       statusBox.textContent = 'Connected: ENCRY vault is unlocked';
       statusBox.style.color = '#2ecc71';
+    } else if (resp && resp.ok && resp.standby) {
+      const extra = resp.pendingCount > 0 ? ` (${resp.pendingCount} pending sync)` : '';
+      statusBox.textContent = `Standby (ENCRY closed) · AutoFill ready${extra}`;
+      statusBox.style.color = '#d4af37';
     } else {
-      statusBox.textContent = resp?.error || 'ENCRY is locked or not running';
+      statusBox.textContent = resp?.error || 'Open ENCRY app to connect';
       statusBox.style.color = '#e67e22';
     }
   });
@@ -22,7 +26,10 @@ chrome.storage.local.get(['encryToken', 'encryAutoDetect'], ({ encryToken, encry
 });
 
 saveBtn.addEventListener('click', async () => {
-  await chrome.storage.local.set({ encryToken: tokenInput.value.trim() });
+  await chrome.storage.local.set({
+    encryToken: tokenInput.value.trim(),
+    encryPairedOnce: false
+  });
   refreshStatus();
 });
 

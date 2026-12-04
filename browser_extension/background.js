@@ -28,26 +28,168 @@ async function getToken() {
   return (encryToken || '').trim();
 }
 
+async function deriveWebCryptoKey(token) {
+  const enc = new TextEncoder().encode(token);
+  const hash = await crypto.subtle.digest('SHA-256', enc);
+  return crypto.subtle.importKey('raw', hash, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+
+async function encryptCacheData(token, obj) {
+  const key = await deriveWebCryptoKey(token);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = new TextEncoder().encode(JSON.stringify(obj));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, data);
+  return {
+    iv: Array.from(iv),
+    ct: Array.from(new Uint8Array(ct))
+  };
+}
+
+async function decryptCacheData(token, payload) {
+  if (!payload || !payload.iv || !payload.ct) return null;
+  const key = await deriveWebCryptoKey(token);
+  const iv = new Uint8Array(payload.iv);
+  const ct = new Uint8Array(payload.ct);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
+async function loadVaultCache(token) {
+  try {
+    const { encryVaultCache } = await chrome.storage.local.get(['encryVaultCache']);
+    if (!encryVaultCache) return {};
+    return (await decryptCacheData(token, encryVaultCache)) || {};
+  } catch {
+    return {};
+  }
+}
+
+async function saveVaultCache(token, cacheMap) {
+  const encrypted = await encryptCacheData(token, cacheMap);
+  await chrome.storage.local.set({ encryVaultCache: encrypted });
+}
+
+async function loadPendingQueue(token) {
+  try {
+    const { encryPendingQueue } = await chrome.storage.local.get(['encryPendingQueue']);
+    if (!encryPendingQueue) return [];
+    return (await decryptCacheData(token, encryPendingQueue)) || [];
+  } catch {
+    return [];
+  }
+}
+
+async function savePendingQueue(token, list) {
+  const encrypted = await encryptCacheData(token, list);
+  await chrome.storage.local.set({ encryPendingQueue: encrypted });
+}
+
+async function flushPendingSaves(token) {
+  const queue = await loadPendingQueue(token);
+  if (queue.length === 0) return;
+
+  const remaining = [];
+  for (const item of queue) {
+    try {
+      const resp = await fetch(`${BRIDGE_URL}/save-credential`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Encry-Token': token },
+        body: JSON.stringify(item)
+      });
+      if (!resp.ok) remaining.push(item);
+    } catch {
+      remaining.push(item);
+    }
+  }
+  await savePendingQueue(token, remaining);
+}
+
+function normalizeDomain(d) {
+  return (d || '').replace(/^www\./, '').toLowerCase();
+}
+
+function domainMatches(host, itemDomain) {
+  const h = normalizeDomain(host);
+  const d = normalizeDomain(itemDomain);
+  if (!h || !d) return false;
+  return h === d || h.endsWith(`.${d}`) || d.endsWith(`.${h}`);
+}
+
 async function checkStatus() {
   const token = await getToken();
   if (!token) return { ok: false, error: 'No pairing token configured' };
 
-  const resp = await fetch(`${BRIDGE_URL}/status`, {
-    method: 'GET',
-    headers: { 'X-Encry-Token': token }
-  });
-  return await resp.json();
+  try {
+    const resp = await fetch(`${BRIDGE_URL}/status`, {
+      method: 'GET',
+      headers: { 'X-Encry-Token': token }
+    });
+    const data = await resp.json();
+    if (resp.status === 401 || data.error === 'Invalid pairing token') {
+      return { ok: false, invalidToken: true, error: 'Invalid pairing token' };
+    }
+    if (data.ok && data.unlocked) {
+      await flushPendingSaves(token);
+      await chrome.storage.local.set({ encryPairedOnce: true });
+      return { ok: true, unlocked: true };
+    }
+    return data;
+  } catch {
+    const { encryPairedOnce } = await chrome.storage.local.get(['encryPairedOnce']);
+    if (encryPairedOnce) {
+      const pending = await loadPendingQueue(token);
+      return {
+        ok: true,
+        standby: true,
+        pendingCount: pending.length
+      };
+    }
+    return { ok: false, error: 'Open & unlock ENCRY app once to pair this token' };
+  }
 }
 
 async function handleGetCredentials(domain) {
   const token = await getToken();
   if (!token) return { ok: false, items: [], error: 'Not paired' };
 
-  const resp = await fetch(`${BRIDGE_URL}/credentials?domain=${encodeURIComponent(domain)}`, {
-    method: 'GET',
-    headers: { 'X-Encry-Token': token }
-  });
-  return await resp.json();
+  const cleanDomain = normalizeDomain(domain);
+  try {
+    const resp = await fetch(`${BRIDGE_URL}/credentials?domain=${encodeURIComponent(cleanDomain)}`, {
+      method: 'GET',
+      headers: { 'X-Encry-Token': token }
+    });
+    const data = await resp.json();
+    if (resp.status === 401 || data.error === 'Invalid pairing token') {
+      return { ok: false, items: [], error: 'Invalid pairing token' };
+    }
+    if (data.ok && Array.isArray(data.items)) {
+      const cache = await loadVaultCache(token);
+      cache[cleanDomain] = data.items;
+      await saveVaultCache(token, cache);
+      await chrome.storage.local.set({ encryPairedOnce: true });
+      await flushPendingSaves(token);
+      return data;
+    }
+  } catch {
+    // ENCRY app is closed/offline — serve from token-encrypted local cache if paired.
+    const { encryPairedOnce } = await chrome.storage.local.get(['encryPairedOnce']);
+    if (encryPairedOnce) {
+      const cache = await loadVaultCache(token);
+      const cachedItems = [];
+      for (const [key, list] of Object.entries(cache)) {
+        if (domainMatches(cleanDomain, key) && Array.isArray(list)) {
+          cachedItems.push(...list);
+        }
+      }
+      const pending = await loadPendingQueue(token);
+      for (const p of pending) {
+        if (domainMatches(cleanDomain, p.domain)) cachedItems.push(p);
+      }
+      return { ok: true, standby: true, items: cachedItems };
+    }
+  }
+
+  return { ok: false, items: [], error: 'Open ENCRY app to connect' };
 }
 
 async function handleSaveCredential(payload) {
@@ -56,13 +198,41 @@ async function handleSaveCredential(payload) {
     return { ok: false, error: 'Open ENCRY Settings -> Copy Browser Extension Token first.' };
   }
 
-  const resp = await fetch(`${BRIDGE_URL}/save-credential`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Encry-Token': token
-    },
-    body: JSON.stringify(payload)
-  });
-  return await resp.json();
+  const cleanDomain = normalizeDomain(payload.domain);
+  try {
+    const resp = await fetch(`${BRIDGE_URL}/save-credential`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Encry-Token': token
+      },
+      body: JSON.stringify(payload)
+    });
+    const data = await resp.json();
+    if (resp.status === 401 || data.error === 'Invalid pairing token') {
+      return { ok: false, error: 'Invalid pairing token' };
+    }
+    if (data.ok) {
+      const cache = await loadVaultCache(token);
+      cache[cleanDomain] = [...(cache[cleanDomain] || []), payload];
+      await saveVaultCache(token, cache);
+      await chrome.storage.local.set({ encryPairedOnce: true });
+    }
+    return data;
+  } catch {
+    // ENCRY app is closed — store encrypted in pending queue & cache if already paired.
+    const { encryPairedOnce } = await chrome.storage.local.get(['encryPairedOnce']);
+    if (!encryPairedOnce) {
+      return { ok: false, error: 'Open ENCRY app once to pair first.' };
+    }
+    const queue = await loadPendingQueue(token);
+    queue.push(payload);
+    await savePendingQueue(token, queue);
+
+    const cache = await loadVaultCache(token);
+    cache[cleanDomain] = [...(cache[cleanDomain] || []), payload];
+    await saveVaultCache(token, cache);
+
+    return { ok: true, queued: true };
+  }
 }
