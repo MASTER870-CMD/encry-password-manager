@@ -37,32 +37,53 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 });
 
 async function getToken() {
-  const { encryToken } = await chrome.storage.local.get(['encryToken']);
+  // Zero-Trust: pairing token lives only in RAM (chrome.storage.session), never on disk.
+  const { encryToken } = await chrome.storage.session.get(['encryToken']);
   return (encryToken || '').trim();
 }
 
-async function deriveWebCryptoKey(token) {
-  const enc = new TextEncoder().encode(token);
-  const hash = await crypto.subtle.digest('SHA-256', enc);
-  return crypto.subtle.importKey('raw', hash, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+async function deriveWebCryptoKey(token, saltBytes) {
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(token),
+    { name: 'PBKDF2' },
+    false,
+    ['deriveKey']
+  );
+  return crypto.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt: saltBytes,
+      iterations: 310000,
+      hash: 'SHA-256'
+    },
+    keyMaterial,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
 }
 
 async function encryptCacheData(token, obj) {
-  const key = await deriveWebCryptoKey(token);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveWebCryptoKey(token, salt);
   const data = new TextEncoder().encode(JSON.stringify(obj));
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, data);
   return {
+    v: 2,
+    salt: Array.from(salt),
     iv: Array.from(iv),
     ct: Array.from(new Uint8Array(ct))
   };
 }
 
 async function decryptCacheData(token, payload) {
-  if (!payload || !payload.iv || !payload.ct) return null;
-  const key = await deriveWebCryptoKey(token);
+  if (!payload || !payload.salt || !payload.iv || !payload.ct) return null;
+  const salt = new Uint8Array(payload.salt);
   const iv = new Uint8Array(payload.iv);
   const ct = new Uint8Array(payload.ct);
+  const key = await deriveWebCryptoKey(token, salt);
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
   return JSON.parse(new TextDecoder().decode(plain));
 }

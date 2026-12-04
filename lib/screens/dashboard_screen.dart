@@ -10,6 +10,7 @@ import '../models/vault_item.dart';
 import '../services/browser_bridge_service.dart';
 import '../services/clipboard_service.dart';
 import '../services/favicon_service.dart';
+import '../services/secure_assets.dart';
 import 'init_screen.dart';
 import '../widgets/new_item_modal.dart';
 import '../widgets/antigravity_sidebar_item.dart';
@@ -153,7 +154,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(10),
-                  child: Image.asset('assets/images/app_logo.png', width: 38, height: 38, fit: BoxFit.cover),
+                  child: Image.memory(SecureAssets.logoBytes, width: 38, height: 38, fit: BoxFit.cover),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -234,7 +235,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           const SizedBox(height: 24),
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
-            child: Image.asset('assets/images/app_logo.png', width: 36, height: 36, fit: BoxFit.cover),
+            child: Image.memory(SecureAssets.logoBytes, width: 36, height: 36, fit: BoxFit.cover),
           ),
           const SizedBox(height: 24),
           const Divider(color: Color(0xFF2A2A2A)),
@@ -454,7 +455,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               _statusRow('Vault Name', vault.name),
               _statusRow('Developer', 'Shashank Gowda NB'),
               _statusRow('Encryption', 'AES-256-GCM (Authenticated)'),
-              _statusRow('Key Derivation', 'PBKDF2-HMAC-SHA256 (310k)'),
+              _statusRow('Key Derivation', 'PBKDF2-HMAC-SHA256 (600k)'),
               _statusRow('Clipboard Auto-Clear', '25 seconds'),
               _statusRow('Inactivity Auto-Lock', '5 minutes'),
               _statusRow('Stored Items', '${vault.items.length} ($favCount favorites)'),

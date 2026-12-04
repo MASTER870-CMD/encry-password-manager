@@ -9,6 +9,7 @@ import 'package:encry_password_manager/models/vault_item.dart';
 import 'package:encry_password_manager/providers/vault_provider.dart';
 import 'package:encry_password_manager/services/crypto_service.dart';
 import 'package:encry_password_manager/services/password_generator_service.dart';
+import 'package:encry_password_manager/services/secure_assets.dart';
 import 'package:encry_password_manager/widgets/error_screen.dart';
 
 void main() {
@@ -144,5 +145,10 @@ void main() {
     final trash = container.read(trashItemsProvider);
     expect(trash.map((e) => e.serviceName).toList(), ['Deleted']);
     expect(trash.first.daysUntilPermanentDelete, 25);
+  });
+
+  test('SecureAssets decrypts embedded logo and alarm bytes cleanly', () {
+    expect(SecureAssets.logoBytes.length, greaterThan(1000));
+    expect(SecureAssets.alarmBytes.length, greaterThan(1000));
   });
 }

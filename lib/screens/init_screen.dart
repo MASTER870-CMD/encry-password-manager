@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/vault_provider.dart';
 import '../services/alarm_service.dart';
+import '../services/secure_assets.dart';
 import '../services/vault_storage_service.dart';
 import '../widgets/encry_toast.dart';
 import '../widgets/error_screen.dart';
@@ -198,7 +199,7 @@ class _InitScreenState extends ConsumerState<InitScreen> {
           Center(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(18),
-              child: Image.asset('assets/images/app_logo.png', width: 72, height: 72, fit: BoxFit.cover),
+              child: Image.memory(SecureAssets.logoBytes, width: 72, height: 72, fit: BoxFit.cover),
             ),
           ),
           const SizedBox(height: 24),
@@ -298,7 +299,7 @@ class _InitScreenState extends ConsumerState<InitScreen> {
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(18),
-                          child: Image.asset('assets/images/app_logo.png', width: 72, height: 72, fit: BoxFit.cover),
+                          child: Image.memory(SecureAssets.logoBytes, width: 72, height: 72, fit: BoxFit.cover),
                         ),
                         const SizedBox(height: 16),
                         const Text(
@@ -330,7 +331,7 @@ class _InitScreenState extends ConsumerState<InitScreen> {
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(24),
-                          child: Image.asset('assets/images/app_logo.png', width: 100, height: 100, fit: BoxFit.cover),
+                          child: Image.memory(SecureAssets.logoBytes, width: 100, height: 100, fit: BoxFit.cover),
                         ),
                         const SizedBox(height: 24),
                         const Text(

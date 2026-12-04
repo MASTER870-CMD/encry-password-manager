@@ -38,10 +38,15 @@ async function refreshStatus() {
   });
 }
 
-chrome.storage.local.get(['encryToken', 'encryAutoDetect', 'encryPairedOnce'], ({ encryToken, encryAutoDetect, encryPairedOnce }) => {
-  if (encryToken) tokenInput.value = encryToken;
-  autoDetectCheckbox.checked = encryAutoDetect !== false;
-  updatePairVisibility(Boolean(encryPairedOnce));
+// Remove any legacy plaintext token from disk; keep token in RAM-only session storage.
+chrome.storage.local.remove(['encryToken']);
+Promise.all([
+  chrome.storage.session.get(['encryToken']),
+  chrome.storage.local.get(['encryAutoDetect', 'encryPairedOnce'])
+]).then(([sess, local]) => {
+  if (sess.encryToken) tokenInput.value = sess.encryToken;
+  autoDetectCheckbox.checked = local.encryAutoDetect !== false;
+  updatePairVisibility(Boolean(local.encryPairedOnce && sess.encryToken));
   refreshStatus();
 });
 
@@ -52,10 +57,8 @@ rePairBtn.addEventListener('click', () => {
 
 saveBtn.addEventListener('click', async () => {
   forceShowPair = false;
-  await chrome.storage.local.set({
-    encryToken: tokenInput.value.trim(),
-    encryPairedOnce: false
-  });
+  await chrome.storage.session.set({ encryToken: tokenInput.value.trim() });
+  await chrome.storage.local.set({ encryPairedOnce: false });
   refreshStatus();
 });
 

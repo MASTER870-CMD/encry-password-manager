@@ -65,7 +65,7 @@ class BrowserBridgeService {
     try {
       _server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
       _server!.listen((HttpRequest request) async {
-        _addCorsHeaders(request.response);
+        _addCorsHeaders(request, request.response);
 
         if (request.method == 'OPTIONS') {
           request.response.statusCode = HttpStatus.noContent;
@@ -175,8 +175,13 @@ class BrowserBridgeService {
     }
   }
 
-  void _addCorsHeaders(HttpResponse response) {
-    response.headers.set('Access-Control-Allow-Origin', '*');
+  void _addCorsHeaders(HttpRequest request, HttpResponse response) {
+    final origin = request.headers.value('origin') ?? '';
+    // Zero-Trust: only allow browser extension origins, never arbitrary websites.
+    if (origin.startsWith('chrome-extension://') || origin.startsWith('extension://')) {
+      response.headers.set('Access-Control-Allow-Origin', origin);
+      response.headers.set('Vary', 'Origin');
+    }
     response.headers.set('Access-Control-Allow-Headers', 'Content-Type, X-Encry-Token');
     response.headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     response.headers.contentType = ContentType.json;

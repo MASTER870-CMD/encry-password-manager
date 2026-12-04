@@ -37,7 +37,7 @@
     const role = (el.getAttribute('role') || '').toLowerCase();
     const hint = `${el.name} ${el.id} ${el.autocomplete} ${el.placeholder} ${el.getAttribute('aria-label') || ''}`.toLowerCase();
 
-    // Never attach to search bars, filter boxes, or non-login inputs.
+
     if (type === 'search' || role === 'searchbox' || role === 'combobox') return false;
     if (/\b(search|filter|query|find|lookup)\b/.test(hint)) return false;
 

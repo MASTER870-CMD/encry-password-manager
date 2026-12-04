@@ -1,29 +1,29 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
+import 'secure_assets.dart';
 
-/// Auto-unmutes the system audio, sets volume to 100%, and plays the bundled
+/// Auto-unmutes the system audio, sets volume to 100%, and plays the encrypted
 /// intruder siren MP3 when repeated failed unlock attempts trigger a lockout.
 class AlarmService {
   static Process? _activeProcess;
+  static File? _tempAlarmFile;
 
-  static String? _resolveBundledAlarmPath() {
-    final exeDir = File(Platform.resolvedExecutable).parent.path;
-    if (Platform.isWindows) {
-      final path = '$exeDir\\data\\flutter_assets\\assets\\audio\\intruder_alarm.mp3';
-      if (File(path).existsSync()) return path;
-    } else if (Platform.isMacOS) {
-      final contentsDir = Directory(exeDir).parent.path;
-      final path = '$contentsDir/Frameworks/App.framework/Resources/flutter_assets/assets/audio/intruder_alarm.mp3';
-      if (File(path).existsSync()) return path;
+  static Future<String?> _materializeTempAlarm() async {
+    try {
+      final tmp = File('${Directory.systemTemp.path}${Platform.pathSeparator}encry_alert_${DateTime.now().millisecondsSinceEpoch}.mp3');
+      await tmp.writeAsBytes(SecureAssets.alarmBytes, flush: true);
+      _tempAlarmFile = tmp;
+      return tmp.path;
+    } catch (_) {
+      return null;
     }
-    return null;
   }
 
   static Future<void> playIntruderAlarm() async {
     try {
       await stopAlarm();
       await SystemSound.play(SystemSoundType.alert);
-      final alarmPath = _resolveBundledAlarmPath();
+      final alarmPath = await _materializeTempAlarm();
 
       if (Platform.isWindows) {
         final escapedPath = (alarmPath ?? '').replaceAll("'", "''");
@@ -67,6 +67,7 @@ if ('$escapedPath' -ne '' -and (Test-Path '$escapedPath')) {
   Start-Sleep -Seconds 7
   \$p.Stop()
   \$p.Close()
+  Remove-Item -LiteralPath '$escapedPath' -Force -ErrorAction SilentlyContinue
 } else {
   [System.Media.SystemSounds]::Hand.Play()
   [console]::beep(1400,250); [console]::beep(1800,250); [console]::beep(1400,250); [console]::beep(1800,300)
@@ -87,7 +88,10 @@ if ('$escapedPath' -ne '' -and (Test-Path '$escapedPath')) {
           'set volume output volume 100',
         ]);
         if (alarmPath != null) {
-          _activeProcess = await Process.start('afplay', [alarmPath]);
+          _activeProcess = await Process.start('sh', [
+            '-c',
+            'afplay "$alarmPath"; rm -f "$alarmPath"',
+          ]);
         } else {
           _activeProcess = await Process.start('sh', [
             '-c',
@@ -107,6 +111,15 @@ if ('$escapedPath' -ne '' -and (Test-Path '$escapedPath')) {
       // Ignore already-exited process.
     } finally {
       _activeProcess = null;
+    }
+    try {
+      if (_tempAlarmFile != null && await _tempAlarmFile!.exists()) {
+        await _tempAlarmFile!.delete();
+      }
+    } catch (_) {
+      // Ignore if still locked briefly.
+    } finally {
+      _tempAlarmFile = null;
     }
   }
 }

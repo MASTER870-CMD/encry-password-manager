@@ -7,7 +7,7 @@ import 'package:encrypt/encrypt.dart' as encrypt;
 
 class CryptoService {
   static const int currentVersion = 2;
-  static const int defaultIterations = 310000;
+  static const int defaultIterations = 600000;
 
   /// Legacy v1 key derivation (SHA-256, unsalted) kept only for migrating old v1 vaults.
   static encrypt.Key deriveLegacyKey(String password) {

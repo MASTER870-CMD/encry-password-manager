@@ -172,6 +172,13 @@ class VaultNotifier extends StateNotifier<VaultState> {
   }
 
   void lockVault() {
+    // Zero-fill key & salt byte buffers before releasing state.
+    try {
+      state.masterKey?.bytes.fillRange(0, state.masterKey!.bytes.length, 0);
+      state.salt?.fillRange(0, state.salt!.length, 0);
+    } catch (_) {
+      // Ignore if buffer is unmodifiable.
+    }
     state = VaultState();
   }
 }
