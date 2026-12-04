@@ -922,137 +922,127 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   Future<void> _showAddExtensionDialog(BuildContext context) async {
     final browsers = await BrowserInstallerService.detectInstalledBrowsers();
+    final prep = await BrowserInstallerService.prepareAndCopyExtensionPath(openFolder: false);
     if (!context.mounted) return;
 
-    if (browsers.isEmpty) {
-      EncryToast.error(
-        context,
-        'No supported browsers detected',
-        subtitle: 'Install Chrome, Edge, Brave, Opera, Vivaldi, or Firefox first.',
-      );
-      return;
-    }
-
-    final selectedIds = browsers.where((b) => b.isChromium).map((b) => b.id).toSet();
-    if (selectedIds.isEmpty) {
-      selectedIds.addAll(browsers.map((b) => b.id));
-    }
-
-    final confirmed = await showDialog<bool>(
+    await showDialog<void>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          final allSelected = selectedIds.length == browsers.length;
-          return AlertDialog(
-            backgroundColor: const Color(0xFF161616),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: const BorderSide(color: Color(0xFF2A2A2A)),
-            ),
-            title: const Row(
-              children: [
-                Icon(Icons.extension_rounded, color: Color(0xFFD4AF37), size: 22),
-                SizedBox(width: 10),
-                Text('Add ENCRY Extension', style: TextStyle(color: Colors.white, fontSize: 18)),
-              ],
-            ),
-            content: SizedBox(
-              width: 440,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Detected ${browsers.length} installed browser${browsers.length == 1 ? '' : 's'}. Select one or all to open and load the ENCRY extension:',
-                    style: TextStyle(color: Colors.grey[400], fontSize: 13),
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF161616),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: Color(0xFF2A2A2A)),
+        ),
+        title: const Row(
+          children: [
+            Icon(Icons.extension_rounded, color: Color(0xFFD4AF37), size: 22),
+            SizedBox(width: 10),
+            Text('Add ENCRY Browser Extension', style: TextStyle(color: Colors.white, fontSize: 18)),
+          ],
+        ),
+        content: SizedBox(
+          width: 480,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Browsers block apps from silently injecting extensions. ENCRY prepared your extension folder and copied its path to your clipboard:',
+                style: TextStyle(color: Colors.grey[400], fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              if (prep.extensionPath != null)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0E0E0E),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFF2B2B2B)),
                   ),
-                  const SizedBox(height: 12),
-                  CheckboxListTile(
-                    value: allSelected,
-                    activeColor: const Color(0xFFD4AF37),
-                    checkColor: Colors.black,
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Select All Detected Browsers', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13.5)),
-                    onChanged: (val) {
-                      setDialogState(() {
-                        if (val == true) {
-                          selectedIds.addAll(browsers.map((b) => b.id));
-                        } else {
-                          selectedIds.clear();
-                        }
-                      });
+                  child: SelectableText(
+                    prep.extensionPath!,
+                    style: const TextStyle(color: Color(0xFF2ECC71), fontFamily: 'monospace', fontSize: 12),
+                  ),
+                ),
+              const SizedBox(height: 14),
+              Text(
+                'Detected Browsers (${browsers.length}) — click to copy extensions page URL:',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+              ),
+              const SizedBox(height: 8),
+              if (browsers.isEmpty)
+                Text('No supported browsers detected.', style: TextStyle(color: Colors.grey[500], fontSize: 12.5))
+              else
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 190),
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: browsers.length,
+                    itemBuilder: (_, i) {
+                      final b = browsers[i];
+                      return ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          b.isChromium ? Icons.public_rounded : Icons.local_fire_department_rounded,
+                          color: const Color(0xFFD4AF37),
+                          size: 18,
+                        ),
+                        title: Text(b.name, style: const TextStyle(color: Colors.white, fontSize: 13.5)),
+                        subtitle: Text(b.extensionsUrl, style: TextStyle(color: Colors.grey[500], fontSize: 11.5)),
+                        trailing: TextButton(
+                          onPressed: () async {
+                            await Clipboard.setData(ClipboardData(text: b.extensionsUrl));
+                            if (ctx.mounted) {
+                              EncryToast.show(
+                                ctx,
+                                title: 'Copied ${b.extensionsUrl}',
+                                subtitle: 'Paste into ${b.name} address bar',
+                              );
+                            }
+                          },
+                          child: const Text('Copy URL', style: TextStyle(color: Color(0xFFD4AF37), fontSize: 12)),
+                        ),
+                      );
                     },
                   ),
-                  const Divider(color: Color(0xFF2A2A2A)),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 240),
-                    child: ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: browsers.length,
-                      itemBuilder: (_, i) {
-                        final b = browsers[i];
-                        return CheckboxListTile(
-                          value: selectedIds.contains(b.id),
-                          activeColor: const Color(0xFFD4AF37),
-                          checkColor: Colors.black,
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(b.name, style: const TextStyle(color: Colors.white, fontSize: 14)),
-                          subtitle: Text(
-                            b.isChromium ? 'Chromium · Auto-load & open ${b.extensionsUrl}' : 'Firefox · Opens about:debugging (Load Temporary Add-on)',
-                            style: TextStyle(color: Colors.grey[500], fontSize: 11.5),
-                          ),
-                          onChanged: (val) {
-                            setDialogState(() {
-                              if (val == true) {
-                                selectedIds.add(b.id);
-                              } else {
-                                selectedIds.remove(b.id);
-                              }
-                            });
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
-              ),
-              ElevatedButton(
-                onPressed: selectedIds.isEmpty ? null : () => Navigator.pop(ctx, true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFD4AF37),
-                  foregroundColor: Colors.black,
                 ),
-                child: Text('Add to ${selectedIds.length} Browser${selectedIds.length == 1 ? '' : 's'}'),
+              const SizedBox(height: 10),
+              Text(
+                '1. Open the browser URL above  •  2. Enable Developer mode  •  3. Click "Load unpacked" and paste the folder path.',
+                style: TextStyle(color: Colors.grey[400], fontSize: 12),
               ),
             ],
-          );
-        },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close', style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton.icon(
+            onPressed: () async {
+              final res = await BrowserInstallerService.prepareAndCopyExtensionPath(openFolder: true);
+              if (ctx.mounted) {
+                Navigator.pop(ctx);
+                EncryToast.show(
+                  context,
+                  title: 'Extension folder ready & path copied',
+                  subtitle: res.extensionPath ?? 'Paste into Load unpacked in your browser',
+                );
+              }
+            },
+            icon: const Icon(Icons.folder_open_rounded, size: 17),
+            label: const Text('Copy Path & Open Folder'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFD4AF37),
+              foregroundColor: Colors.black,
+            ),
+          ),
+        ],
       ),
     );
-
-    if (confirmed == true) {
-      final chosen = browsers.where((b) => selectedIds.contains(b.id)).toList();
-      final res = await BrowserInstallerService.installToBrowsers(chosen);
-      if (context.mounted) {
-        if (res.launched > 0) {
-          EncryToast.show(
-            context,
-            title: 'Opened ${res.launched} browser${res.launched == 1 ? '' : 's'}',
-            subtitle: res.extensionPath != null
-                ? 'Extension path copied. Enable Developer Mode & click Load unpacked if prompted.'
-                : 'Opened browser extensions page.',
-          );
-        } else {
-          EncryToast.error(context, 'Could not launch selected browsers');
-        }
-      }
-    }
   }
 
   Widget _buildMainContent(BuildContext context, LayoutHints hints) {

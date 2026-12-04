@@ -170,46 +170,23 @@ class BrowserInstallerService {
     return sourceDir;
   }
 
-  /// Launches each selected browser directly to its Extensions page with the
-  /// ENCRY extension path copied to clipboard (and `--load-extension` for Chromium).
-  static Future<({int launched, String? extensionPath})> installToBrowsers(
-    List<DetectedBrowser> browsers,
-  ) async {
+  /// Prepares the extension folder on disk, copies its path to the clipboard,
+  /// and optionally opens the folder in Explorer (without spamming blank browser tabs).
+  static Future<({String? extensionPath, bool openedFolder})> prepareAndCopyExtensionPath({
+    bool openFolder = true,
+  }) async {
     final extPath = await prepareExtensionDirectory();
     if (extPath != null) {
       await Clipboard.setData(ClipboardData(text: extPath));
-    }
-
-    int launched = 0;
-    for (final b in browsers) {
-      try {
-        if (Platform.isWindows) {
-          final args = <String>[
-            if (b.isChromium && extPath != null) '--load-extension=$extPath',
-            b.extensionsUrl,
-          ];
-          await Process.start(b.executablePath, args, mode: ProcessStartMode.detached);
-          launched++;
-        } else if (Platform.isMacOS) {
-          final args = <String>[
-            '-a',
-            b.executablePath,
-            b.extensionsUrl,
-            if (b.isChromium && extPath != null) ...['--args', '--load-extension=$extPath'],
-          ];
-          await Process.start('open', args, mode: ProcessStartMode.detached);
-          launched++;
-        }
-      } catch (_) {
-        // Skip browsers that fail to launch.
+      if (openFolder && Platform.isWindows) {
+        await Process.start('explorer.exe', [extPath], mode: ProcessStartMode.detached);
+        return (extensionPath: extPath, openedFolder: true);
+      }
+      if (openFolder && Platform.isMacOS) {
+        await Process.start('open', [extPath], mode: ProcessStartMode.detached);
+        return (extensionPath: extPath, openedFolder: true);
       }
     }
-
-    if (extPath != null && Platform.isWindows && launched > 0) {
-      // Open the prepared extension folder in Explorer for easy drag-and-drop if needed.
-      await Process.start('explorer.exe', [extPath], mode: ProcessStartMode.detached);
-    }
-
-    return (launched: launched, extensionPath: extPath);
+    return (extensionPath: extPath, openedFolder: false);
   }
 }
