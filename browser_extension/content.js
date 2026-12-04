@@ -317,7 +317,20 @@
     chrome.storage.local.get(['encryAutoDetect'], ({ encryAutoDetect }) => {
       if (encryAutoDetect === false) return;
       const cred = extractCredential(container);
-      if (cred) showSavePrompt(cred);
+      if (!cred) return;
+
+      // Never ask to save if this exact account + password is already stored in ENCRY.
+      chrome.runtime.sendMessage({ type: 'GET_CREDENTIALS', domain: cred.domain }, (resp) => {
+        if (resp && resp.ok && Array.isArray(resp.items)) {
+          const credId = (cred.username || cred.phone).toLowerCase();
+          const exactMatch = resp.items.some((item) => {
+            const itemId = ((item.username || item.phone) || '').toLowerCase();
+            return itemId === credId && item.password === cred.password;
+          });
+          if (exactMatch) return;
+        }
+        showSavePrompt(cred);
+      });
     });
   }
 
