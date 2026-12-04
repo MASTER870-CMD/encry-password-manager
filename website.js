@@ -35,10 +35,14 @@ document.querySelectorAll('.hub-tab').forEach((tab) => {
   tab.addEventListener('click', () => activateTab(tab.dataset.tab));
 });
 
+// Auto-close Bootstrap mobile navbar on link click
+const mainNav = document.getElementById('mainNav');
 document.querySelectorAll('[data-jump-tab]').forEach((link) => {
   link.addEventListener('click', () => {
     activateTab(link.dataset.jumpTab);
-    if (navMenu) navMenu.classList.remove('open');
+    if (mainNav && mainNav.classList.contains('show') && window.bootstrap) {
+      bootstrap.Collapse.getOrCreateInstance(mainNav).hide();
+    }
   });
 });
 
