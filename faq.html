@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FAQ — ENCRY Password Manager | Security, Recovery &amp; Licensing</title>
+  <meta name="description" content="Frequently Asked Questions about ENCRY Password Manager: AES-256-GCM encryption, forgotten master password policy, offline usage, intruder siren alarm, Windows/macOS installation, and commercial licensing." />
+  <link rel="canonical" href="https://master870-cmd.github.io/encry-password-manager/faq.html" />
+  <link rel="icon" type="image/png" href="assets/images/app_logo.png" />
+  <link rel="stylesheet" href="website.css" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "What happens if I forget my Master Password in ENCRY?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "If you forget your Master Password, you cannot recover or decrypt your passwords. ENCRY uses AES-256-GCM authenticated encryption with PBKDF2-HMAC-SHA256 (310,000 iterations) and zero backdoors—your master password is never stored anywhere."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does ENCRY Password Manager work completely offline?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. ENCRY is 100% offline-first. Vault encryption, decryption, password generation, security audit, and even cached service icons (stored encrypted inside your .encry file) work with zero internet connection."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What happens if someone enters the wrong Master Password multiple times?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "After 3 consecutive failed unlock attempts, ENCRY triggers a Security Lockout screen with an exponential cooldown timer, automatically unmutes system audio to 100%, and plays the built-in intruder alarm siren."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Will uninstalling ENCRY delete my saved passwords?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Your encrypted .encry vault files are stored separately in Documents\\ENCRY Vaults (never inside Program Files), and the Windows uninstaller explicitly preserves them."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is ENCRY free for personal use and paid for companies?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. ENCRY Password Manager is 100% free for personal, educational, and non-commercial use. Any company, corporation, government, or commercial redistribution requires a paid Commercial License from Shashank Gowda NB."
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="index.html" class="brand">
+        <img src="assets/images/app_logo.png" alt="ENCRY Logo" />
+        <div>
+          <strong>ENCRY</strong>
+          <span>Password Manager</span>
+        </div>
+      </a>
+
+      <nav class="nav">
+        <a href="index.html">Home</a>
+        <a href="index.html#explore">Features &amp; Architecture</a>
+        <a href="faq.html" style="color:#0f172a;font-weight:600;">FAQ</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <a href="https://github.com/MASTER870-CMD/encry-password-manager" target="_blank" rel="noopener" class="btn btn-text">GitHub</a>
+        <a href="https://github.com/MASTER870-CMD/encry-password-manager/releases/download/v1.0.0/ENCRY_Password_Manager_Setup.exe" class="btn btn-primary">Download</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="hub-section">
+    <div class="container" style="max-width:860px;">
+      <div style="margin-bottom:28px;">
+        <span class="badge-green">Knowledge Base · SEO &amp; AI Search Ready</span>
+        <h1 style="margin:12px 0 8px;font-size:clamp(26px,3.4vw,38px);">Frequently Asked Questions</h1>
+        <p class="meta-text" style="font-size:15px;">Everything you need to know about ENCRY's zero-knowledge encryption, recovery policy, offline mode, and commercial licensing.</p>
+      </div>
+
+      <div style="display:grid;gap:14px;">
+        <details class="info-card" open>
+          <summary style="cursor:pointer;font-weight:700;font-size:16px;color:#b91c1c;">
+            What happens if I forget my Master Password? (Important)
+          </summary>
+          <p style="margin-top:10px;">
+            <strong>You cannot recover your passwords if you forget your Master Password.</strong>
+            ENCRY encrypts your entire vault with <strong>AES-256-GCM</strong> and derives the key using
+            <strong>PBKDF2-HMAC-SHA256 (310,000 iterations + random 16-byte salt)</strong>.
+            Your master password is never stored anywhere and there are zero backdoors. Always keep a safe backup of your master password.
+          </p>
+        </details>
+
+        <details class="info-card">
+          <summary style="cursor:pointer;font-weight:700;font-size:16px;">
+            Does ENCRY work without an internet connection?
+          </summary>
+          <p style="margin-top:10px;">
+            Yes, 100%. Encryption, decryption, password generation, Security Audit, and even service icons (cached Base64-encoded inside your encrypted <code>.encry</code> file) work completely offline.
+          </p>
+        </details>
+
+        <details class="info-card">
+          <summary style="cursor:pointer;font-weight:700;font-size:16px;">
+            What happens if someone tries to guess my Master Password?
+          </summary>
+          <p style="margin-top:10px;">
+            After 3 consecutive wrong master password attempts, ENCRY displays a full <strong>Security Lockout</strong> alert screen with an exponential cooldown timer, automatically unmutes system audio to 100%, and plays the built-in intruder siren.
+          </p>
+        </details>
+
+        <details class="info-card">
+          <summary style="cursor:pointer;font-weight:700;font-size:16px;">
+            Will uninstalling or updating ENCRY delete my saved passwords?
+          </summary>
+          <p style="margin-top:10px;">
+            No. Vaults are stored separately in <code>Documents\ENCRY Vaults</code> (never inside <code>Program Files</code>), and the uninstaller preserves your <code>.encry</code> files.
+          </p>
+        </details>
+
+        <details class="info-card">
+          <summary style="cursor:pointer;font-weight:700;font-size:16px;">
+            Can I change my Master Password later?
+          </summary>
+          <p style="margin-top:10px;">
+            Yes. Open <strong>Settings → Change Master Password</strong>, verify your current master password, and enter a new one. ENCRY re-encrypts your vault with a fresh random salt and new AES-256-GCM key.
+          </p>
+        </details>
+
+        <details class="info-card">
+          <summary style="cursor:pointer;font-weight:700;font-size:16px;">
+            Why does Windows SmartScreen or UAC show "Unknown Publisher"?
+          </summary>
+          <p style="margin-top:10px;">
+            Independent apps without a paid Certificate Authority code-signing certificate show "Unknown Publisher" on Windows. You can inspect the full source code on <a href="https://github.com/MASTER870-CMD/encry-password-manager" target="_blank" rel="noopener">GitHub</a> and click <strong>More info → Run anyway</strong>.
+          </p>
+        </details>
+
+        <details class="info-card">
+          <summary style="cursor:pointer;font-weight:700;font-size:16px;">
+            Is ENCRY free for individuals and paid for companies?
+          </summary>
+          <p style="margin-top:10px;">
+            Yes. ENCRY is <strong>100% free</strong> for personal, educational, and non-commercial use. Any company, corporation, government, or commercial redistribution requires a paid Commercial License from <strong>Shashank Gowda NB</strong>.
+          </p>
+        </details>
+      </div>
+
+      <!-- Contact Card -->
+      <div class="info-card" style="margin-top:24px;background:#f8fafc;">
+        <h3>Contact &amp; Commercial Licensing</h3>
+        <p>For enterprise/commercial licensing, security reports, or support, reach out to <strong>Shashank Gowda NB</strong>:</p>
+        <div class="cta-row" style="margin-bottom:0;">
+          <a href="https://github.com/MASTER870-CMD/encry-password-manager/issues" target="_blank" rel="noopener" class="btn btn-primary">Open GitHub Issue</a>
+          <a href="https://github.com/MASTER870-CMD" target="_blank" rel="noopener" class="btn btn-secondary">GitHub Profile (@MASTER870-CMD)</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p><strong>ENCRY Password Manager</strong> · Copyright © 2026 Shashank Gowda NB</p>
+      <div class="footer-links">
+        <a href="index.html">Home</a>
+        <a href="faq.html">FAQ</a>
+        <a href="https://github.com/MASTER870-CMD/encry-password-manager" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/MASTER870-CMD/encry-password-manager/blob/main/LICENSE" target="_blank" rel="noopener">License</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

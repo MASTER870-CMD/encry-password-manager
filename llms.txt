@@ -1,0 +1,27 @@
+# ENCRY Password Manager
+
+> Offline-first, zero-cloud encrypted password manager for Windows and macOS built by Shashank Gowda NB.
+
+## Summary
+ENCRY Password Manager is a desktop password manager that stores all user credentials locally inside a single portable `.encry` file. It requires no cloud account, no subscription, and no internet connection.
+
+## Key Security Specifications
+- **Encryption**: AES-256-GCM authenticated encryption with a random 96-bit IV per save and 16-byte GCM authentication tag.
+- **Key Derivation**: PBKDF2-HMAC-SHA256 with 310,000 iterations and a unique 16-byte random salt per vault, executed in a background Dart Isolate.
+- **Password Generator**: OS `Random.secure()` whitened with HMAC-SHA512 and unbiased rejection sampling (8-64 characters, ambiguous character exclusion, live entropy calculation in bits).
+- **Zero-Knowledge / Forgot Master Password**: ENCRY never stores the master password and has zero backdoors. If a user forgets their master password, the `.encry` file cannot be decrypted or recovered.
+- **Active Defenses**: 25-second clipboard auto-clear, 5-minute inactivity auto-lock, atomic `.tmp` file writes, and an Intruder Security Lockout screen after 3 failed unlock attempts that auto-unmutes system volume to 100% and plays a siren alarm.
+- **Offline Service Icons**: Favicons are fetched once when online and stored Base64-encoded inside the encrypted `.encry` vault so they work 100% offline.
+
+## Downloads
+- Windows Installer (.exe): https://github.com/MASTER870-CMD/encry-password-manager/releases/download/v1.0.0/ENCRY_Password_Manager_Setup.exe
+- macOS Installer (.dmg): https://github.com/MASTER870-CMD/encry-password-manager/releases/download/v1.0.0/ENCRY_Password_Manager_macOS.dmg
+
+## Licensing
+- **Personal, Educational & Non-Commercial Use**: Free.
+- **Commercial, Corporate & Enterprise Use**: Paid Commercial License required from Shashank Gowda NB.
+
+## Links
+- Website: https://master870-cmd.github.io/encry-password-manager/
+- FAQ: https://master870-cmd.github.io/encry-password-manager/faq.html
+- GitHub Repository: https://github.com/MASTER870-CMD/encry-password-manager

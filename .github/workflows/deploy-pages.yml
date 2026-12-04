@@ -27,7 +27,7 @@ jobs:
       - name: Package static site
         run: |
           mkdir -p _site/assets/images _site/docs/screenshots
-          cp index.html website.css website.js _site/
+          cp index.html faq.html website.css website.js robots.txt sitemap.xml llms.txt _site/
           cp assets/images/app_logo.png _site/assets/images/
           cp docs/screenshots/*.png _site/docs/screenshots/
 
