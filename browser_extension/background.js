@@ -380,6 +380,10 @@ async function handleSaveCredential(payload) {
 
   const cleanDomain = normalizeDomain(payload.domain);
   const credId = ((payload.username || payload.phone) || '').trim().toLowerCase();
+  const payloadWithTime = {
+    ...payload,
+    savedAt: payload.savedAt || new Date().toISOString()
+  };
   try {
     const resp = await fetchWithTimeout(`${BRIDGE_URL}/save-credential`, {
       method: 'POST',
@@ -387,7 +391,7 @@ async function handleSaveCredential(payload) {
         'Content-Type': 'application/json',
         'X-Encry-Token': token
       },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payloadWithTime)
     });
     const data = await resp.json();
     if (resp.status === 401 || data.error === 'Invalid pairing token') {
@@ -410,7 +414,7 @@ async function handleSaveCredential(payload) {
       const qId = ((q.username || q.phone) || '').trim().toLowerCase();
       return !(qDom === cleanDomain && qId === credId);
     });
-    dedupedQueue.push(payload);
+    dedupedQueue.push(payloadWithTime);
     await savePendingQueue(token, dedupedQueue);
 
     const cache = await loadVaultCache(token);
@@ -419,7 +423,7 @@ async function handleSaveCredential(payload) {
       const cId = ((c.username || c.phone) || '').trim().toLowerCase();
       return cId !== credId;
     });
-    dedupedList.push(payload);
+    dedupedList.push(payloadWithTime);
     cache[cleanDomain] = dedupedList;
     await saveVaultCache(token, cache);
 

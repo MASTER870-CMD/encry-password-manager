@@ -68,14 +68,27 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         required phone,
         required password,
         required notes,
+        DateTime? savedAt,
       }) async {
+        final cleanDomain = domain.replaceFirst(RegExp(r'^www\.'), '').toLowerCase();
+        final idKey = (username.isNotEmpty ? username : phone).toLowerCase();
+        final existingItems = ref.read(vaultProvider).vault?.items ?? [];
+
+        // Never resurrect an item from an older offline queue if it was deleted more recently.
+        if (savedAt != null) {
+          final recentlyDeleted = existingItems.any((existing) {
+            if (!existing.isDeleted || existing.deletedAt == null) return false;
+            final exDomain = existing.domain.replaceFirst(RegExp(r'^www\.'), '').toLowerCase();
+            final exId = (existing.username.isNotEmpty ? existing.username : existing.phone).toLowerCase();
+            return exDomain == cleanDomain && exId == idKey && existing.deletedAt!.isAfter(savedAt);
+          });
+          if (recentlyDeleted) return;
+        }
+
         String? iconBase64;
         if (domain.isNotEmpty) {
           iconBase64 = await FaviconService.fetchIconBase64(domain);
         }
-        final cleanDomain = domain.replaceFirst(RegExp(r'^www\.'), '').toLowerCase();
-        final idKey = (username.isNotEmpty ? username : phone).toLowerCase();
-        final existingItems = ref.read(vaultProvider).vault?.items ?? [];
         VaultItem? existingMatch;
         for (final existing in existingItems) {
           if (existing.isDeleted) continue;

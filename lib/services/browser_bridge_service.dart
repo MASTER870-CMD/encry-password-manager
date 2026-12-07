@@ -12,6 +12,7 @@ typedef SaveCredentialCallback = Future<void> Function({
   required String phone,
   required String password,
   required String notes,
+  DateTime? savedAt,
 });
 
 typedef GetCredentialsCallback = List<VaultItem> Function(String domain);
@@ -162,6 +163,8 @@ class BrowserBridgeService {
             final domain = (data['domain'] as String?)?.trim() ?? '';
             final serviceName = (data['serviceName'] as String?)?.trim() ?? domain;
             final notes = (data['notes'] as String?)?.trim() ?? 'Saved via ENCRY Browser Extension';
+            final savedAtRaw = (data['savedAt'] as String?)?.trim();
+            final savedAt = savedAtRaw != null ? DateTime.tryParse(savedAtRaw) : null;
 
             if (password.isEmpty || (username.isEmpty && phone.isEmpty)) {
               request.response.statusCode = HttpStatus.badRequest;
@@ -177,6 +180,7 @@ class BrowserBridgeService {
               phone: phone,
               password: password,
               notes: notes,
+              savedAt: savedAt,
             );
 
             request.response.statusCode = HttpStatus.ok;
