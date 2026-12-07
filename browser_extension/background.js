@@ -1,6 +1,16 @@
 const BRIDGE_URL = 'http://127.0.0.1:47892';
 
-// Background sync every 1 minute to flush offline saves & refresh encrypted cache.
+async function fetchWithTimeout(url, options = {}, timeoutMs = 1500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Background sync every 1 minute + instant sync on tab/window focus.
 chrome.runtime.onInstalled.addListener(() => {
   chrome.alarms.create('encrySyncAlarm', { periodInMinutes: 1 });
 });
@@ -9,6 +19,14 @@ chrome.runtime.onStartup.addListener(() => {
 });
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === 'encrySyncAlarm') {
+    checkStatus().catch(() => {});
+  }
+});
+chrome.tabs.onActivated.addListener(() => {
+  checkStatus().catch(() => {});
+});
+chrome.windows.onFocusChanged.addListener((windowId) => {
+  if (windowId !== chrome.windows.WINDOW_ID_NONE) {
     checkStatus().catch(() => {});
   }
 });
@@ -281,7 +299,7 @@ async function checkStatus() {
   if (!token) return { ok: false, error: 'No pairing token configured' };
 
   try {
-    const resp = await fetch(`${BRIDGE_URL}/status`, {
+    const resp = await fetchWithTimeout(`${BRIDGE_URL}/status`, {
       method: 'GET',
       headers: { 'X-Encry-Token': token }
     });
@@ -317,7 +335,9 @@ async function handleGetCredentials(domain) {
 
   const cleanDomain = normalizeDomain(domain);
   try {
-    const resp = await fetch(`${BRIDGE_URL}/credentials?domain=${encodeURIComponent(cleanDomain)}`, {
+    // Flush any pending offline saves first so ENCRY and Chrome stay 100% in sync.
+    await flushPendingSaves(token);
+    const resp = await fetchWithTimeout(`${BRIDGE_URL}/credentials?domain=${encodeURIComponent(cleanDomain)}`, {
       method: 'GET',
       headers: { 'X-Encry-Token': token }
     });
@@ -326,7 +346,6 @@ async function handleGetCredentials(domain) {
       return { ok: false, items: [], error: 'Invalid pairing token' };
     }
     if (data.ok && Array.isArray(data.items)) {
-      await flushPendingSaves(token);
       await syncAllVaultCredentials(token);
       await chrome.storage.local.set({ encryPairedOnce: true });
       return data;
@@ -360,8 +379,9 @@ async function handleSaveCredential(payload) {
   }
 
   const cleanDomain = normalizeDomain(payload.domain);
+  const credId = ((payload.username || payload.phone) || '').trim().toLowerCase();
   try {
-    const resp = await fetch(`${BRIDGE_URL}/save-credential`, {
+    const resp = await fetchWithTimeout(`${BRIDGE_URL}/save-credential`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -379,17 +399,28 @@ async function handleSaveCredential(payload) {
     }
     return data;
   } catch {
-    // ENCRY app is closed — store encrypted in pending queue & cache if already paired.
+    // ENCRY app is closed — store encrypted in pending queue & cache without duplicates.
     const { encryPairedOnce } = await chrome.storage.local.get(['encryPairedOnce']);
     if (!encryPairedOnce) {
       return { ok: false, error: 'Open ENCRY app once to pair first.' };
     }
     const queue = await loadPendingQueue(token);
-    queue.push(payload);
-    await savePendingQueue(token, queue);
+    const dedupedQueue = queue.filter((q) => {
+      const qDom = normalizeDomain(q.domain);
+      const qId = ((q.username || q.phone) || '').trim().toLowerCase();
+      return !(qDom === cleanDomain && qId === credId);
+    });
+    dedupedQueue.push(payload);
+    await savePendingQueue(token, dedupedQueue);
 
     const cache = await loadVaultCache(token);
-    cache[cleanDomain] = [...(cache[cleanDomain] || []), payload];
+    const existingList = Array.isArray(cache[cleanDomain]) ? cache[cleanDomain] : [];
+    const dedupedList = existingList.filter((c) => {
+      const cId = ((c.username || c.phone) || '').trim().toLowerCase();
+      return cId !== credId;
+    });
+    dedupedList.push(payload);
+    cache[cleanDomain] = dedupedList;
     await saveVaultCache(token, cache);
 
     return { ok: true, queued: true };

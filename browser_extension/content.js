@@ -353,7 +353,14 @@
     });
   }
 
+  let lastPromptCheckMs = 0;
+
   function tryPromptFromContainer(container) {
+    const now = Date.now();
+    if (now - lastPromptCheckMs < 400) return;
+    lastPromptCheckMs = now;
+    if (document.getElementById(BANNER_ID)) return;
+
     chrome.storage.local.get(['encryAutoDetect'], ({ encryAutoDetect }) => {
       if (encryAutoDetect === false) return;
       const cred = extractCredential(container);

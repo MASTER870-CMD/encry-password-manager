@@ -73,14 +73,29 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         if (domain.isNotEmpty) {
           iconBase64 = await FaviconService.fetchIconBase64(domain);
         }
+        final cleanDomain = domain.replaceFirst(RegExp(r'^www\.'), '').toLowerCase();
+        final idKey = (username.isNotEmpty ? username : phone).toLowerCase();
+        final existingItems = ref.read(vaultProvider).vault?.items ?? [];
+        VaultItem? existingMatch;
+        for (final existing in existingItems) {
+          if (existing.isDeleted) continue;
+          final exDomain = existing.domain.replaceFirst(RegExp(r'^www\.'), '').toLowerCase();
+          final exId = (existing.username.isNotEmpty ? existing.username : existing.phone).toLowerCase();
+          if (exDomain == cleanDomain && exId == idKey) {
+            existingMatch = existing;
+            break;
+          }
+        }
         final item = VaultItem(
+          id: existingMatch?.id,
           serviceName: serviceName,
           domain: domain,
           username: username,
           phone: phone,
           password: password,
           notes: notes,
-          iconBase64: iconBase64,
+          isFavorite: existingMatch?.isFavorite ?? false,
+          iconBase64: iconBase64 ?? existingMatch?.iconBase64,
         );
         await ref.read(vaultProvider.notifier).addOrUpdateItem(item);
         if (mounted) {

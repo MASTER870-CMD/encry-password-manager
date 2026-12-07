@@ -23,7 +23,7 @@ class BrowserBridgeService {
   static const int port = 47892;
   static const String _tokenPrefsKey = 'encry_bridge_token';
 
-  HttpServer? _server;
+  static HttpServer? _server;
   String? _sessionToken;
 
   String get sessionToken => _sessionToken ??= _generateToken();
@@ -67,11 +67,26 @@ class BrowserBridgeService {
     required GetCredentialsCallback onGetCredentials,
     required GetAllCredentialsCallback onGetAllCredentials,
   }) async {
-    if (_server != null) return;
+    await stop();
     await getOrCreatePersistentToken();
 
+    for (int attempt = 0; attempt < 3; attempt++) {
+      try {
+        _server = await HttpServer.bind(
+          InternetAddress.loopbackIPv4,
+          port,
+          shared: true,
+        );
+        break;
+      } catch (_) {
+        if (attempt < 2) {
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+        }
+      }
+    }
+    if (_server == null) return;
+
     try {
-      _server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
       _server!.listen((HttpRequest request) async {
         _addCorsHeaders(request, request.response);
 
