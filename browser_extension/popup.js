@@ -4,6 +4,7 @@ const autoDetectCheckbox = document.getElementById('autoDetectCheckbox');
 const statusBox = document.getElementById('statusBox');
 const pairSection = document.getElementById('pairSection');
 const rePairBtn = document.getElementById('rePairBtn');
+const refreshBtn = document.getElementById('refreshBtn');
 
 let forceShowPair = false;
 
@@ -17,12 +18,17 @@ function updatePairVisibility(isPaired) {
   }
 }
 
-async function refreshStatus() {
-  chrome.runtime.sendMessage({ type: 'CHECK_STATUS' }, (resp) => {
+async function refreshStatus(isManual = false) {
+  if (isManual) {
+    statusBox.textContent = 'Syncing with ENCRY...';
+    statusBox.style.color = '#d4af37';
+  }
+  chrome.runtime.sendMessage({ type: isManual ? 'FORCE_SYNC' : 'CHECK_STATUS' }, (resp) => {
     if (resp && resp.ok && resp.unlocked) {
       forceShowPair = false;
       updatePairVisibility(true);
-      statusBox.textContent = 'Connected: ENCRY vault is unlocked & synced';
+      const countText = typeof resp.itemCount === 'number' ? ` (${resp.itemCount} items)` : '';
+      statusBox.textContent = `Connected: ENCRY vault is unlocked & synced${countText}`;
       statusBox.style.color = '#2ecc71';
     } else if (resp && resp.ok && resp.standby) {
       forceShowPair = false;
@@ -37,6 +43,8 @@ async function refreshStatus() {
     }
   });
 }
+
+refreshBtn.addEventListener('click', () => refreshStatus(true));
 
 // Remove any legacy plaintext token from disk; pairing is wrapped by non-extractable WebCrypto key.
 chrome.storage.local.remove(['encryToken']);

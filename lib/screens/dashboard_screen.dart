@@ -1130,6 +1130,32 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 ),
               ),
               const SizedBox(width: 12),
+              Tooltip(
+                message: 'Refresh vault & sync browser bridge',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () async {
+                    await _startBrowserBridge();
+                    if (mounted) {
+                      EncryToast.show(
+                        context,
+                        title: 'Vault & Browser Bridge refreshed',
+                        subtitle: '${items.length} active item${items.length == 1 ? '' : 's'} ready for sync',
+                      );
+                    }
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 13),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1E1E1E),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFF2A2A2A)),
+                    ),
+                    child: const Icon(Icons.refresh_rounded, color: Color(0xFFD4AF37), size: 18),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
               PopupMenuButton<VaultSortOrder>(
                 tooltip: 'Sort items',
                 color: const Color(0xFF1E1E1E),

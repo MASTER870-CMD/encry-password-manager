@@ -1,6 +1,6 @@
 const BRIDGE_URL = 'http://127.0.0.1:47892';
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 1500) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 3000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -10,12 +10,12 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 1500) {
   }
 }
 
-// Background sync every 1 minute + instant sync on tab/window focus.
+// Background sync every 30s + instant sync on tab/window focus.
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.alarms.create('encrySyncAlarm', { periodInMinutes: 1 });
+  chrome.alarms.create('encrySyncAlarm', { periodInMinutes: 0.5 });
 });
 chrome.runtime.onStartup.addListener(() => {
-  chrome.alarms.create('encrySyncAlarm', { periodInMinutes: 1 });
+  chrome.alarms.create('encrySyncAlarm', { periodInMinutes: 0.5 });
 });
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === 'encrySyncAlarm') {
@@ -46,7 +46,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 
-  if (message.type === 'CHECK_STATUS') {
+  if (message.type === 'CHECK_STATUS' || message.type === 'FORCE_SYNC') {
     checkStatus()
       .then((res) => sendResponse(res))
       .catch((err) => sendResponse({ ok: false, error: err.message }));
@@ -285,13 +285,19 @@ async function syncAllVaultCredentials(token) {
   if (!data.ok || !Array.isArray(data.items)) return;
 
   const grouped = {};
+  const seen = new Set();
   for (const item of data.items) {
     const dom = normalizeDomain(item.domain);
     if (!dom) continue;
+    const idKey = ((item.username || item.phone) || '').trim().toLowerCase();
+    const dedupeKey = `${dom}|${idKey}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
     grouped[dom] = grouped[dom] || [];
     grouped[dom].push(item);
   }
   await saveVaultCache(token, grouped);
+  return data.items.length;
 }
 
 async function checkStatus() {
@@ -309,9 +315,9 @@ async function checkStatus() {
     }
     if (data.ok && data.unlocked) {
       await flushPendingSaves(token);
-      await syncAllVaultCredentials(token);
+      const itemCount = await syncAllVaultCredentials(token);
       await chrome.storage.local.set({ encryPairedOnce: true });
-      return { ok: true, unlocked: true, paired: true };
+      return { ok: true, unlocked: true, paired: true, itemCount };
     }
     return data;
   } catch {
@@ -351,19 +357,27 @@ async function handleGetCredentials(domain) {
       return data;
     }
   } catch {
-    // ENCRY app is closed/offline — serve from token-encrypted local cache if paired.
+    // ENCRY app is closed/offline — serve deduplicated items from token-encrypted cache.
     const { encryPairedOnce } = await chrome.storage.local.get(['encryPairedOnce']);
     if (encryPairedOnce) {
       const cache = await loadVaultCache(token);
+      const seen = new Set();
       const cachedItems = [];
+      const addUnique = (entry) => {
+        const key = `${normalizeDomain(entry.domain)}|${((entry.username || entry.phone) || '').trim().toLowerCase()}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          cachedItems.push(entry);
+        }
+      };
       for (const [key, list] of Object.entries(cache)) {
         if (domainMatches(cleanDomain, key) && Array.isArray(list)) {
-          cachedItems.push(...list);
+          list.forEach(addUnique);
         }
       }
       const pending = await loadPendingQueue(token);
       for (const p of pending) {
-        if (domainMatches(cleanDomain, p.domain)) cachedItems.push(p);
+        if (domainMatches(cleanDomain, p.domain)) addUnique(p);
       }
       return { ok: true, standby: true, items: cachedItems };
     }
